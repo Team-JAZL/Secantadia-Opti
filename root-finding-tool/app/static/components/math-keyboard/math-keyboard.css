@@ -1,7 +1,7 @@
 .math-keyboard { 
     position: relative; 
     height: 100%; 
-    background: #f3f2f8; 
+    background: var(--color-surface);
     padding: 6px 48px 10px; 
     overflow: auto; 
     overscroll-behavior: contain; 
@@ -33,20 +33,20 @@
     border: 0; 
     border-radius: 18px; 
     background: transparent; 
-    color: #4f4859; 
+    color: var(--color-text);
     font-size: 15px; 
     padding: 3px 10px; 
 }
 
 .math-keyboard__tabs button[aria-selected="true"] { 
-    background: #a792ff; 
-    color: #251c4c; 
+    background: var(--color-accent);
+    color: var(--color-on-accent);
 }
 
 .math-keyboard__hint { 
     margin-left: auto; 
     padding-top: 8px; 
-    color: #a298af; 
+    color: var(--color-text-muted);
     font-size: 10px; 
 }
 
@@ -71,12 +71,12 @@
 .math-keyboard__key { 
     display: grid; 
     place-items: center; 
-    height: 39px; 
+    height: var(--size-key);
     padding: 0; 
     border: 0; 
     border-radius: 7px; 
-    color: #37323d; 
-    background: #fff; 
+    color: var(--color-text);
+    background: var(--color-surface-raised);
     font-size: 18px; 
     user-select: none; 
     touch-action: manipulation; 
@@ -87,16 +87,16 @@
 }
 
 .math-keyboard__key--action { 
-    background: #d6d3df; 
+    background: var(--color-accent-soft);
 }
 
 .math-keyboard__key:hover { 
-    background: #e8e1ff; 
+    background: var(--color-accent-soft);
     color: var(--color-accent); 
 }
 
 .math-keyboard__key:active { 
-    background: #d8ccff; 
+    background: var(--color-surface);
 }
 
 .math-keyboard__key svg { 
@@ -116,11 +116,11 @@
     background: transparent; 
     border: 0; 
     border-radius: 4px; 
-    color: #89818f; 
+    color: var(--color-text-muted);
 }
 
 .math-keyboard__close:hover { 
-    background: #e8e4f0; 
+    background: var(--color-accent-soft);
 }
 
 @media (max-width: 640px) { 

@@ -1,6 +1,6 @@
 .function-editor { 
-    padding: 24px 21px; 
-    background: #fff; 
+    padding: var(--space-panel-y) var(--space-panel-x);
+    background: var(--color-surface-raised);
 }
 
 .function-editor__heading { 
@@ -9,7 +9,7 @@
     gap: 9px; 
     font-size: 12px; 
     font-weight: 600; 
-    color: #77717f; 
+    color: var(--color-text-muted);
 }
 
 .function-editor__dot { 
@@ -32,18 +32,18 @@
     margin-top: 13px; 
     padding: 14px 12px; 
     min-height: 89px; 
-    border: 1px solid #dcd7ec; 
+    border: 1px solid var(--color-border);
     border-radius: 5px; 
-    background: #fdfcff; 
+    background: var(--color-surface);
 }
 
 .function-editor__input-wrap:focus-within { 
     border-color: var(--color-accent); 
-    box-shadow: 0 0 0 2px #6854d911; 
+    box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
 
 .function-editor__equals { 
-    color: #8e8898; 
+    color: var(--color-text-muted);
     font-size: 20px; 
     line-height: 1.5; 
 }
@@ -58,11 +58,11 @@
     border: 0; 
     outline: 0; 
     background: transparent; 
-    color: #3e364d; 
+    color: var(--color-text);
     font: 18px/1.6 Consolas, "Courier New", monospace; }
 
 .function-editor__input::placeholder { 
-    color: #b1acba; 
+    color: var(--color-text-muted);
     font-size: 16px; 
 }
 
@@ -71,19 +71,19 @@
 }
 
 .function-editor__help { 
-    margin: 12px 0 25px; 
-    color: #88828f; 
+    margin: 12px 0 var(--space-section);
+    color: var(--color-text-muted);
     font-size: 11px; 
     line-height: 1.7; 
 }
 
 .function-editor__help code, .function-editor__syntax code { 
     font: inherit; 
-    color: #625a70; 
+    color: var(--color-text);
 }
 
 .function-editor__examples-label { 
-    color: #8a8393; 
+    color: var(--color-text-muted);
     font-size: 10px; 
     font-weight: 600; 
     letter-spacing: 1px; 
@@ -97,24 +97,24 @@
 }
 .function-editor__examples button { 
     padding: 7px 9px; 
-    border: 1px solid #e9e5f0; 
+    border: 1px solid var(--color-border);
     border-radius: 4px; 
-    background: #fff; 
-    color: #726781; 
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
     font: 11px Consolas, monospace; 
 }
 .function-editor__examples button:hover { 
     background: var(--color-accent-soft); 
-    border-color: #d3c9f6; 
+    border-color: var(--color-accent);
 }
 .function-editor__syntax { 
-    color: #928b9b; 
+    color: var(--color-text-muted);
     font-size: 11px; 
     line-height: 1.8; 
     margin: 14px 0 0; 
 }
 .function-editor__error { 
-    color: var(--color-danger); 
+    color: var(--color-error);
     font-size: 12px; 
     line-height: 1.6; 
     margin: 10px 0 0; 

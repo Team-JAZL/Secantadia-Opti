@@ -21,6 +21,7 @@ export function createResultSummary() {
         return;
       }
       element.querySelector(".result-summary__status").textContent = result.converged ? "Converged" : "Did not converge";
+      element.querySelector(".result-summary__status").dataset.converged = String(result.converged);
       const list = element.querySelector("dl");
       list.replaceChildren();
       for (const [label, value] of [["Root estimate", result.root], ["f(root)", result.functionValue], ["Iterations", result.iterations]]) {

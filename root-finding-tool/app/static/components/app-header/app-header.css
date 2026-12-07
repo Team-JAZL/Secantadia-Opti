@@ -4,7 +4,7 @@
     align-items: center; 
     gap: 19px; 
     padding: 0 24px 0 18px; 
-    background: #fff; 
+    background: var(--color-surface-raised);
 }
 
 .app-header__menu { 
@@ -14,20 +14,20 @@
     height: 36px; 
     border: 0; 
     border-radius: 5px; 
-    color: #77757c; 
+    color: var(--color-text-muted);
     background: transparent; 
     flex-shrink: 0; 
 }
 
 .app-header__menu:hover { 
-    background: #f3f2f6; 
+    background: var(--color-surface);
 }
 
 .app-header__brand { 
     display: flex; 
     align-items: center; 
     gap: 9px; 
-    color: #65616c; 
+    color: var(--color-text);
     text-decoration: none; 
     font-size: 27px; 
     font-weight: 400; 
@@ -39,30 +39,85 @@
 }
 
 .app-header__description { 
-    color: #7c7983; 
+    color: var(--color-text-muted);
     font-size: 17px; 
     padding-left: 20px; 
     border-left: 1px solid var(--color-border); 
 }
 
 .app-header__keyboard { 
-    margin-left: auto; 
+    margin-left: 0;
     display: flex; 
     align-items: center; 
     gap: 9px; 
     border: 1px solid var(--color-border); 
     border-radius: 22px; 
-    background: #fff; 
-    color: #66616f; 
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
     padding: 9px 15px; 
     font-size: 13px; 
     white-space: nowrap; 
 }
 
+.app-header__logo-point { 
+    fill: var(--color-surface-raised); 
+}
+
+.app-header__actions { 
+    display: flex; 
+    gap: 9px; 
+    align-items: center; 
+    margin-left: auto; 
+    flex-shrink: 0; 
+}
+
+.app-header__appearance { 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; 
+    border: 1px solid var(--color-border); 
+    border-radius: 22px; color: var(--color-text-muted); 
+    background: var(--color-surface-raised); 
+    font-size: 13px; padding: 9px 14px; 
+}
+
+.app-header__appearance:hover, .app-header__appearance[aria-expanded="true"] { 
+    background: var(--color-accent-soft); 
+    color: var(--color-accent); 
+}
+
+@media (max-width: 1000px) { .app-header__description { 
+    display: none; } 
+}
+
+@media (max-width: 560px) {
+  .app-header__appearance, .app-header__keyboard { 
+    padding: 8px; 
+    }
+
+  .app-header__appearance span, .app-header__keyboard span { 
+    display: none; 
+    }
+}
+
+@media (max-width: 420px) {
+  .app-header { 
+    gap: 10px; 
+    }
+
+  .app-header__actions { 
+    gap: 6px; 
+    }
+
+  .app-header__appearance, .app-header__keyboard { 
+    padding: 6px; 
+    }
+}
+
 .app-header__keyboard--active { 
     color: var(--color-accent); 
-    background: #f7f5ff; 
-    border-color: #dcd5fb; 
+    background: var(--color-accent-soft);
+    border-color: var(--color-border);
 }
 
 .app-header__keyboard:hover { 

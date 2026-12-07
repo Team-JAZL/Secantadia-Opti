@@ -1,17 +1,17 @@
 .result-summary { 
-    padding: 21px; 
-    border-top: 1px solid #eeeaf3; 
+    padding: var(--space-panel-y) var(--space-panel-x);
+    border-top: 1px solid var(--color-divider);
 }
 
 .result-summary__heading { 
     margin: 0 0 14px; 
     font-size: 12px; 
     font-weight: 600; 
-    color: #776e83; 
+    color: var(--color-text-muted);
 }
 
 .result-summary__empty { 
-    color: #a59bad; 
+    color: var(--color-text-muted);
     font-size: 11px; 
     line-height: 1.8; 
 }
@@ -19,7 +19,7 @@
 .result-summary__empty svg { 
     width: 24px; 
     height: 24px; 
-    color: #b1a4c5; 
+    color: var(--color-text-muted);
 }
 
 .result-summary__empty p { 
@@ -27,12 +27,16 @@
 }
 
 .result-summary[data-status="error"] .result-summary__empty, .result-summary[data-status="invalid"] .result-summary__empty { 
-    color: var(--color-danger); 
+    color: var(--color-error);
 }
 
 .result-summary__status { 
     font-size: 12px; 
-    color: var(--color-accent); 
+    color: var(--color-success);
+}
+
+.result-summary__status[data-converged="false"] { 
+    color: var(--color-warning); 
 }
 
 .result-summary__values dl { 
@@ -43,7 +47,7 @@
 }
 
 .result-summary__values dt { 
-    color: #8b8295; 
+    color: var(--color-text-muted);
 }
 
 .result-summary__values dd { 
@@ -54,7 +58,7 @@
 
 }
 .result-summary__reason { 
-    color: #877d92; 
+    color: var(--color-text-muted);
     font-size: 11px; 
     line-height: 1.8; 
 }

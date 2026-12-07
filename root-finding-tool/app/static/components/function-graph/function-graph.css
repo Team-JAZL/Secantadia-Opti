@@ -5,7 +5,7 @@
     min-width: 0; 
     min-height: 0; 
     overflow: hidden; 
-    background: #fff; 
+    background: var(--color-background);
 }
 
 .function-graph__canvas { 
@@ -29,8 +29,8 @@
     top: 15px; 
     left: 17px; 
     padding: 5px 8px; 
-    background: #ffffffed; 
-    color: #898190; 
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
     border-radius: 3px; 
     font-size: 10px; 
     pointer-events: none; 
@@ -50,16 +50,16 @@
     place-items: center; 
     width: 37px; 
     height: 37px; 
-    border: 1px solid #e3dfe8; 
+    border: 1px solid var(--color-border);
     border-radius: 50%; 
-    color: #817b88; 
-    background: #fffffff5; 
-    box-shadow: 0 1px 3px #30293d15; 
+    color: var(--color-text-muted);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-control);
 }
 
 .function-graph__controls button:hover { 
     color: var(--color-accent); 
-    background: #f5f1ff; 
+    background: var(--color-accent-soft);
 }
 
 .function-graph__controls svg { 
@@ -77,10 +77,10 @@
     max-width: calc(100% - 24px); 
     margin: 0; 
     padding: 5px 7px; 
-    border: 1px solid #eeeaf2; 
+    border: 1px solid var(--color-border);
     border-radius: 4px; 
-    background: #ffffffed; 
-    color: #93879f; 
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
     font-size: 10px; 
 }
 
@@ -89,17 +89,17 @@
     width: 5px; 
     height: 5px; 
     border-radius: 50%; 
-    background: #b6a8ca; 
+    background: var(--color-accent-secondary);
 }
 
 .function-graph__hint { 
     position: absolute; 
     top: 21px; 
     right: 18px; 
-    color: #a098aa; 
+    color: var(--color-text-muted);
     font-size: 10px; 
     padding: 3px 6px; 
-    background: #ffffffdc; 
+    background: var(--color-surface-raised);
     pointer-events: none; 
 }
 @media (max-width: 760px) { 
