@@ -81,10 +81,11 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     lastPanelCollapsed = next.panelCollapsed;
     element.classList.toggle("workspace--panel-collapsed", next.panelCollapsed);
     element.classList.toggle("workspace--keyboard-closed", !next.keyboardVisible);
+    element.dataset.activePanel = next.activePanel;
     element.style.setProperty("--panel-width", `${next.panelWidth}px`);
+    element.style.setProperty("--iteration-panel-width", `${next.iterationPanelWidth}px`);
     panel.hidden = next.panelCollapsed;
     keyboardRegion.hidden = !next.keyboardVisible;
-    resizeHandle.setAttribute("aria-valuenow", String(next.panelWidth));
     if (lastActivePanel !== next.activePanel) {
       const moveFocus = views.some(view => !view.hidden && view.contains(document.activeElement));
       for (const view of views) view.hidden = view.dataset.panel !== next.activePanel;
@@ -93,13 +94,27 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
       lastActivePanel = next.activePanel;
       if (moveFocus) panelHeading.focus({ preventScroll: true });
     }
+    const range = getPanelWidthRange();
+    resizeHandle.setAttribute("aria-valuemin", String(range.min));
+    resizeHandle.setAttribute("aria-valuemax", String(range.max));
+    resizeHandle.setAttribute("aria-valuenow", String(Math.round(panel.hidden ? (next.activePanel === "iterations" ? next.iterationPanelWidth : next.panelWidth) : panel.getBoundingClientRect().width)));
   }
   element.querySelector(".workspace__panel-close").addEventListener("click", actions.togglePanel, { signal: events.signal });
   element.querySelector(".workspace__open-solver").addEventListener("click", () => actions.navigate("solver"), { signal: events.signal });
-  const clampWidth = value => Math.max(280, Math.min(520, element.clientWidth - 300, value));
+  function getPanelWidthRange() {
+    if (state.get().activePanel === "iterations") {
+      const max = Math.max(280, element.clientWidth - 72);
+      return { min: Math.min(max, Math.max(280, table.getPreferredWidth() + 1)), max };
+    }
+    return { min: 280, max: Math.max(280, Math.min(520, element.clientWidth - 300, element.clientWidth * .45)) };
+  }
+  function clampWidth(value) {
+    const { min, max } = getPanelWidthRange();
+    return Math.max(min, Math.min(max, value));
+  }
   resizeHandle.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
-    resizeDrag = { x: event.clientX, width: state.get().panelWidth, direction: element.dataset.panelPosition === "right" ? -1 : 1 };
+    resizeDrag = { x: event.clientX, width: panel.getBoundingClientRect().width, direction: element.dataset.panelPosition === "right" ? -1 : 1 };
     resizeHandle.setPointerCapture(event.pointerId);
     element.classList.add("workspace--resizing");
     event.preventDefault();
@@ -115,7 +130,8 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const direction = element.dataset.panelPosition === "right" ? -1 : 1;
-    const width = event.key === "Home" ? 280 : event.key === "End" ? 520 : state.get().panelWidth + (event.key === "ArrowLeft" ? -16 : 16) * direction;
+    const range = getPanelWidthRange();
+    const width = event.key === "Home" ? range.min : event.key === "End" ? range.max : panel.getBoundingClientRect().width + (event.key === "ArrowLeft" ? -16 : 16) * direction;
     actions.resizePanel(clampWidth(width));
   }, { signal: events.signal });
   container.append(element);

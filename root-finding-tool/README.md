@@ -17,7 +17,7 @@ Open <http://127.0.0.1:5000>. On macOS/Linux, activate with `source .venv/bin/ac
 
 ## Workspace
 
-The 66px header, 72px navigation rail, resizable 320px input panel, coordinate plane and 222px math keyboard follow the reference layout. Below 700px, the input panel stacks above the graph. The menu collapses/restores it; the header's keyboard button remains available when the keyboard is closed. The panel divider supports dragging and Left/Right/Home/End keys. The keyboard scrolls internally on narrow screens.
+The 66px header, 72px navigation rail, resizable 320px input panel, coordinate plane and 222px math keyboard follow the reference layout. Below 700px, the input panel stacks above the graph. The menu collapses/restores it; the header's keyboard button remains available when the keyboard is closed. The panel divider supports dragging and Left/Right/Home/End keys. The keyboard scrolls internally on narrow screens. On desktop, Iterations expands to fit the full table, while Function and Solver retain their own panel width.
 
 Function, Solver and Iterations panels retain their component instances and input values. Method switching preserves the hidden second Secant guess. Reset clears the expression, restores Secant and its default parameters, and clears results; it preserves navigation and graph view. Editing an expression or parameter clears previous results. Graph bounds are independent of initial guesses. Drag the graph to pan, scroll to zoom, or use its buttons. With the graph focused, arrow keys pan, `+`/`-` zoom and `0` resets the view.
 
@@ -57,6 +57,17 @@ Each component owns its CSS and instance-local DOM references. Components do not
 In **Solver**, choose Secant or Newton–Raphson and click **Load sample calculation**. This replaces the expression and relevant parameters with a recorded example for `x^3 - 2*x - 5`, using `x0 = 2`, `x1 = 3` for Secant, tolerance `0.000001` and a limit of 50 iterations. The result summary is brought into view; select **Iterations** in the navigation rail to inspect its table.
 
 Both displays label the output **Sample data**. The Secant example has six iterations and Newton–Raphson has four, approaching `2.094551481542327`. Fixtures live in `app/static/features/calculator/sample-calculations.js`; table values are rounded for readability. Loading them performs no expression evaluation or solver request. Calculate continues to use the real API adapter and reports the disconnected backend. Editing inputs invalidates the preview; Reset clears it. Samples are optional and are not saved between reloads.
+
+The iteration table follows the spreadsheet column order, with method-specific column definitions in `features/calculator/method-config.js`:
+
+| Method | Columns in order |
+| --- | --- |
+| Secant | Iteration, xᵢ, xᵢ₊₁, f(xᵢ), f(xᵢ₊₁), xᵢ₊₂, absolute step, tolerance check |
+| Newton–Raphson | Iteration, xᵢ, f(xᵢ), f′(xᵢ), xᵢ₊₁, absolute step, tolerance check |
+
+Sample row indices begin at 0; the result summary still reports the number of completed iterations. The final header shows the calculation's tolerance (the sample uses `0.000001`), and the cells show **TRUE** when the supplied step is below that tolerance, otherwise **FALSE**. These boolean values are recorded in the sample or supplied by the backend. The table does not calculate convergence. Secant's absolute step heading is `|xᵢ₊₂ − xᵢ₊₁|`, matching the new-versus-previous estimate difference used by the reference sheet's error values; Newton uses `|xᵢ₊₁ − xᵢ|`.
+
+Numbers display up to nine decimal places, with scientific notation for very small or large nonzero values. Stored fixture values retain their precision. On desktop, the Iterations panel uses a content-sized Grid track so both method tables fit without horizontal scrolling when the viewport has sufficient room. Its width is independent of Function/Solver, and its divider can widen it further while respecting the table's minimum width. Left/right placement and both densities are supported. On narrow screens, the panel keeps the stacked layout, and tables scroll internally with the iteration column pinned rather than shrinking the numbers. `createIterationColumns(method, tolerance)` returns independent column definitions with the tolerance header and descriptive tooltips. For the spreadsheet format, Secant rows use `iteration`, `xi`, `xi1`, `fxi`, `fxi1`, `xi2`, `error`, `withinTolerance`; Newton rows use `iteration`, `xi`, `fxi`, `dfxi`, `xi1`, `error`, `withinTolerance`. A future backend should supply these values, including the derivative and tolerance boolean. The generic `columns`/`rows` response format remains unchanged.
 
 ## Appearance and layout preferences
 

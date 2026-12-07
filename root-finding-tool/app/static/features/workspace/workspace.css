@@ -249,6 +249,18 @@
     user-select: none; 
 }
 
+@media (min-width: 701px) {
+  .workspace[data-active-panel="iterations"]:not(.workspace--panel-collapsed) {
+    grid-template-columns: 72px fit-content(calc(100% - 72px)) minmax(0, 1fr);
+  }
+  .workspace[data-active-panel="iterations"][data-panel-position="right"]:not(.workspace--panel-collapsed) {
+    grid-template-columns: minmax(0, 1fr) fit-content(calc(100% - 72px)) 72px;
+  }
+  .workspace[data-active-panel="iterations"] .workspace__panel {
+    min-width: min(var(--iteration-panel-width, 320px), calc(100vw - 72px));
+  }
+}
+
 @media (max-width: 700px) {
   .workspace[data-panel-position] {
     --keyboard-height: min(var(--size-keyboard), 34dvh);

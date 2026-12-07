@@ -252,18 +252,40 @@ def check_workspace(browser):
 def check_sample_calculations(browser):
     b = browser
     b.viewport(958, 911)
-    b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); document.querySelector('.solver-controls__reset').click(); document.querySelector('.solver-controls__sample-button').click()")
+    b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); document.querySelector('.solver-controls__reset').click()")
+    normal_panel_width = b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width")
+    b.js("document.querySelector('.solver-controls__sample-button').click()")
     b.settle()
     assert b.js("document.querySelector('.result-summary').dataset.status==='success' && !document.querySelector('.result-summary__notice').hidden && document.querySelector('.result-summary__notice').textContent.includes('Secant')")
     assert b.js("document.querySelector('textarea').value==='x^3 - 2*x - 5' && document.querySelectorAll('.result-summary dd')[2].textContent==='6'")
     b.screenshot("sample-secant-summary.png")
     b.js("document.querySelectorAll('.navigation-rail__item')[2].click()")
     assert b.js("document.querySelectorAll('.iteration-table tbody tr').length===6 && document.querySelector('.iteration-table__notice').textContent.includes('Sample data')")
+    b.settle()
+    assert b.js("[...document.querySelectorAll('.iteration-table th')].map(cell=>cell.textContent)") == ["Iteration", "xᵢ", "xᵢ₊₁", "f(xᵢ)", "f(xᵢ₊₁)", "xᵢ₊₂", "|xᵢ₊₂ − xᵢ₊₁|", "0.000001"]
+    assert b.js("[...document.querySelector('.iteration-table tbody tr').cells].slice(0,5).map(cell=>cell.textContent)") == ["0", "2", "3", "-1", "16"]
+    assert b.js("document.querySelector('.iteration-table tbody tr:first-child td:last-child').textContent==='FALSE' && document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='TRUE'")
+    assert b.js("document.querySelector('.iteration-table__scroll-hint').hidden && document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth")
+    assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") > normal_panel_width + 200
+    assert b.js("document.querySelector('.iteration-table tbody tr:last-child [data-column=error]').textContent.includes('E-10')")
     b.screenshot("sample-secant-iterations.png")
+    b.js("document.querySelector('.iteration-table__scroll').scrollLeft=10000")
+    b.settle()
+    assert b.js("document.querySelector('.iteration-table__scroll').scrollLeft===0 && document.querySelector('.iteration-table tbody tr:last-child td:last-child').getBoundingClientRect().right<=document.querySelector('.iteration-table__scroll').getBoundingClientRect().right+1 && document.documentElement.scrollWidth===innerWidth")
+    b.screenshot("sample-secant-tolerance-check.png")
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); const sampleMethod=document.querySelector('select'); sampleMethod.value='newton'; sampleMethod.dispatchEvent(new Event('change')); document.querySelector('.solver-controls__sample-button').click()")
+    assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") == normal_panel_width
     assert b.js("document.querySelectorAll('.result-summary dd')[2].textContent==='4' && document.querySelector('.solver-controls__field--x1').hidden")
     b.js("document.querySelectorAll('.navigation-rail__item')[2].click()")
     assert b.js("document.querySelectorAll('.iteration-table tbody tr').length===4 && document.querySelector('.iteration-table__notice').textContent.includes('Newton')")
+    assert b.js("[...document.querySelectorAll('.iteration-table th')].map(cell=>cell.textContent)") == ["Iteration", "xᵢ", "f(xᵢ)", "f′(xᵢ)", "xᵢ₊₁", "|xᵢ₊₁ − xᵢ|", "0.000001"]
+    assert b.js("[...document.querySelector('.iteration-table tbody tr').cells].map(cell=>cell.textContent)") == ["0", "2", "-1", "10", "2.1", "0.1", "FALSE"]
+    assert b.js("document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='TRUE'")
+    b.settle()
+    assert b.js("document.querySelector('.iteration-table__scroll').scrollLeft===0")
+    assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth")
+    b.screenshot("sample-newton-iterations.png")
+    assert b.js("(async()=>{const {createIterationColumns}=await import('/static/features/calculator/method-config.js');const columns=createIterationColumns('newton','0.0001');columns[0].label='changed';return columns.at(-1).label==='0.0001'&&columns.at(-1).title.includes('0.0001')&&createIterationColumns('newton','0.001')[0].label==='Iteration'})()")
     # Normal Calculate still uses the real adapter rather than the sample provider.
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); document.querySelector('.solver-controls__calculate').click()")
     assert b.js("document.querySelector('.result-summary').dataset.status==='unavailable' && document.querySelector('.result-summary__notice').hidden")
@@ -271,7 +293,41 @@ def check_sample_calculations(browser):
     assert b.js("document.querySelector('.result-summary').dataset.status==='stale' && document.querySelector('.result-summary__notice').hidden && document.querySelectorAll('.iteration-table tbody tr').length===0")
     b.js("document.querySelector('.solver-controls__sample-button').click(); document.querySelector('.solver-controls__reset').click()")
     assert b.js("document.querySelector('.result-summary').dataset.status==='idle' && document.querySelector('textarea').value==='' && document.querySelectorAll('.iteration-table tbody tr').length===0")
-    print("PASS: Secant/Newton sample previews, provenance notices, unchanged Calculate, stale-input clearing and reset")
+    print("PASS: Full-width spreadsheet tables for Secant/Newton, restored solver width, derivative values, tolerance checks, sample provenance and reset")
+
+
+def check_iteration_panel_layout(browser):
+    b = browser
+    b.viewport(1100, 850)
+    b.js("document.querySelectorAll('.navigation-rail__item')[1].click()")
+    normal_width = b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width")
+    for method in ["secant", "newton"]:
+        b.js(f"(() => {{const select=document.querySelector('select');select.value='{method}';select.dispatchEvent(new Event('change'));document.querySelector('.solver-controls__sample-button').click();document.querySelectorAll('.navigation-rail__item')[2].click();}})()")
+        for position in ["left", "right"]:
+            for density in ["comfortable", "compact"]:
+                b.js(f"document.querySelector('.app-header__appearance').click();document.querySelector('[data-preference=panelPosition][data-value={position}]').click();document.querySelector('[data-preference=density][data-value={density}]').click();document.querySelector('.appearance-settings__close').click()")
+                b.settle()
+                assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth && document.documentElement.scrollWidth===innerWidth"), (method, position, density)
+                assert b.js("document.querySelector('.result-summary').dataset.status==='success' && document.querySelector('textarea').value==='x^3 - 2*x - 5'")
+    # The right-hand divider can widen the table without changing other panels.
+    width = b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width")
+    b.js("document.querySelector('.workspace__resize').focus()")
+    b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "ArrowLeft", "code": "ArrowLeft"})
+    b.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "ArrowLeft", "code": "ArrowLeft"})
+    b.settle()
+    assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") >= width + 15
+    b.js("document.querySelectorAll('.navigation-rail__item')[1].click()")
+    assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") == normal_width
+    b.js("document.querySelectorAll('.navigation-rail__item')[2].click();document.querySelector('.app-header__menu').click()")
+    b.settle()
+    assert b.js("document.querySelector('canvas').getBoundingClientRect().width===innerWidth-72")
+    b.js("document.querySelector('.app-header__menu').click()")
+    b.viewport(390, 844)
+    b.settle()
+    assert b.js("document.documentElement.scrollWidth===innerWidth && document.querySelector('canvas').getBoundingClientRect().width>300")
+    assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth>document.querySelector('.iteration-table__scroll').clientWidth && !document.querySelector('.iteration-table__scroll-hint').hidden")
+    b.screenshot("sample-iterations-mobile.png")
+    print("PASS: Iterations auto-fit for both methods, panel positions and densities; independent resizing, collapse and mobile fallback")
 
 
 def check_components(browser):
@@ -322,6 +378,7 @@ if __name__ == "__main__":
         check_workspace(browser)
         check_components(browser)
         check_sample_calculations(browser)
+        check_iteration_panel_layout(browser)
         browser.settle()
         assert not browser.errors, browser.errors
         print("PASS: No browser exceptions or failed assets")

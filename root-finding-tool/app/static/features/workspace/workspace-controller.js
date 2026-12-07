@@ -113,7 +113,7 @@ export function createWorkspaceController({ state, api, appearance }) {
     methodChange(method) { invalidate({ method }); },
     parameterChange(key, value) { invalidate({ parameters: { ...state.get().parameters, [key]: value } }); },
     viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
-    resizePanel(panelWidth) { state.update({ panelWidth }); },
+    resizePanel(width) { state.update(state.get().activePanel === "iterations" ? { iterationPanelWidth: width } : { panelWidth: width }); },
     calculate,
     loadSample() {
       const current = state.get();

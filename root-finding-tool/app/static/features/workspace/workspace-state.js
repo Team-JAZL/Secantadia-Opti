@@ -6,7 +6,7 @@ export function defaultInputs() {
 
 export function createWorkspaceState() {
   let state = {
-    activePanel: "function", panelCollapsed: false, panelWidth: 320,
+    activePanel: "function", panelCollapsed: false, panelWidth: 320, iterationPanelWidth: 320,
     keyboardVisible: true, viewport: null, viewportChangeSource: "resize", ...defaultInputs(),
   };
   const listeners = new Set();
