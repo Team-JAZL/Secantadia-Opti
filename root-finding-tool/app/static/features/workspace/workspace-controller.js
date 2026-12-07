@@ -1,5 +1,7 @@
 import { BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
+import { createSampleCalculation } from "../calculator/sample-calculations.js";
+import { METHODS } from "../calculator/method-config.js";
 
 export function createWorkspaceController({ state, api, appearance }) {
   let components;
@@ -88,7 +90,7 @@ export function createWorkspaceController({ state, api, appearance }) {
     if (next.calculation !== previous.calculation) {
       components.summary.update(next.calculation);
       const result = next.calculation.result;
-      components.table.setData(result?.columns || [], result?.rows || [], next.calculation.status === "stale" ? "Inputs changed. Run another calculation to see updated iterations." : "");
+      components.table.setData(result?.columns || [], result?.rows || [], next.calculation.status === "stale" ? "Inputs changed. Run another calculation to see updated iterations." : "", next.calculation.notice || "");
     }
     if (next.viewport !== previous.viewport) components.graph.setViewport(next.viewport);
     if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) schedulePlot();
@@ -113,6 +115,21 @@ export function createWorkspaceController({ state, api, appearance }) {
     viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
     resizePanel(panelWidth) { state.update({ panelWidth }); },
     calculate,
+    loadSample() {
+      const current = state.get();
+      const sample = createSampleCalculation(current.method);
+      solverVersion++;
+      solverRequest?.abort();
+      components.editor.setError("");
+      components.solver.setErrors({});
+      state.update({
+        activePanel: "solver", panelCollapsed: false,
+        expression: sample.expression,
+        parameters: { ...current.parameters, ...sample.parameters },
+        calculation: { status: "success", source: "sample", result: sample.result, message: "", notice: `Sample data · ${METHODS[current.method].label}` },
+      });
+      components.summary.reveal();
+    },
     reset() {
       solverVersion++;
       solverRequest?.abort();

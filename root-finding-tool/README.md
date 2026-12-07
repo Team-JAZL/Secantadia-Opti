@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 python -m flask --app app:create_app run --debug
 ```
 
-Open <http://127.0.0.1:5000>. On macOS/Linux, activate with `source .venv/bin/activate`. Flask is the only runtime dependency. There is no Node dependency, bundler or frontend framework. Serve through Flask so the template's static URLs and ES modules resolve correctly.
+Open <http://127.0.0.1:5000>. On macOS/Linux, activate with `source .venv/bin/activate`. Flask runs the app; the merged requirements also include websockets for browser tests. There is no Node dependency, bundler or frontend framework. Serve through Flask so the template's static URLs and ES modules resolve correctly.
 
 ## Workspace
 
@@ -32,6 +32,9 @@ The math keyboard always edits the function expression, including when opened fr
 | `static/js/main.js` | Mount and page lifecycle cleanup |
 | `static/js/api.js` | Optional solver/sampling HTTP adapters, response checks and explicit unavailable errors |
 | `static/js/icons.js` | Shared static SVG icons, no remote icon dependency |
+| `static/appearance/appearance-config.js` | Supported values, labels, versioned schema, defaults and shared validation |
+| `static/appearance/appearance-service.js` | Immutable preferences, root theme attributes, persistence and storage events |
+| `static/appearance/appearance.css` | All eight palettes and semantic color/shadow tokens |
 | `features/workspace/workspace.js` | Create shell regions, mount components and handle panel resizing |
 | `features/workspace/workspace.css` | Workspace grid, sizing and responsive positioning |
 | `features/workspace/workspace-controller.js` | Connect callbacks, validate calculation requests, render state, cancel requests and guard against stale responses |
@@ -45,8 +48,47 @@ The math keyboard always edits the function expression, including when opened fr
 | `components/math-keyboard/` | Keyboard groups and emitted editing actions |
 | `components/result-summary/` | Empty/error states and root, function value, convergence, count and stopping reason |
 | `components/iteration-table/` | Method-independent column/row rendering and empty state |
+| `components/appearance-settings/` | Reusable native modal for presets, panel position, density and appearance reset |
 
 Each component owns its CSS and instance-local DOM references. Components do not import siblings. Factories return an `element` and `destroy()`; the workspace's returned cleanup function releases listeners, observers, animation frames, timers and requests. The unused prepared scaffolding remains available for future backend/features work.
+
+## Sample calculation preview
+
+In **Solver**, choose Secant or Newton–Raphson and click **Load sample calculation**. This replaces the expression and relevant parameters with a recorded example for `x^3 - 2*x - 5`, using `x0 = 2`, `x1 = 3` for Secant, tolerance `0.000001` and a limit of 50 iterations. The result summary is brought into view; select **Iterations** in the navigation rail to inspect its table.
+
+Both displays label the output **Sample data**. The Secant example has six iterations and Newton–Raphson has four, approaching `2.094551481542327`. Fixtures live in `app/static/features/calculator/sample-calculations.js`; table values are rounded for readability. Loading them performs no expression evaluation or solver request. Calculate continues to use the real API adapter and reports the disconnected backend. Editing inputs invalidates the preview; Reset clears it. Samples are optional and are not saved between reloads.
+
+## Appearance and layout preferences
+
+The header's **Appearance** button opens eight original elemental presets: Fire, Water, Air and Earth, each in Light and Dark. Light uses a white page/graph background; Dark uses black with distinct tinted surfaces. These original palettes use no official franchise assets. Preset tiles show the actual palette strip and a checkmark, and expose `aria-pressed`. Changes apply immediately. The native dialog contains keyboard focus, supports Escape, restores focus to its opener and scrolls on small screens.
+
+All color values are centrally editable in `app/static/appearance/appearance.css`. Both the document root and tile previews consume these declarations. Shared semantic tokens cover backgrounds, text/muted text, surfaces, control borders, decorative dividers, accents/on-accent text, focus rings, graph grid/axes/curve/markers, status colors and shadows. Components use `var(--color-...)` in their own stylesheets. Success, warning and error retain semantic colors independent of the element; result and error messages also contain descriptive text. No theme/layout animations are introduced.
+
+`appearance-config.js` defines labels, supported element/mode/position/density values, schema version 1, the storage key and defaults. `validatePreferences()` is shared by startup, updates and storage events. To add an elemental palette, add its value/label to `ELEMENTS`, then add Light and Dark selectors in `appearance.css` for both `:root` and `[data-appearance-preview]`, following an existing element. Supply surface, accent, hover, accent-soft, secondary, border, divider and graph colors; shared foreground/status tokens may be inherited if they maintain contrast. The settings UI derives its tiles from the configuration. Extend the contrast/preset checks when adding a palette.
+
+Preferences are independent values:
+
+```json
+{
+  "version": 1,
+  "element": "fire",
+  "mode": "light",
+  "panelPosition": "left",
+  "density": "comfortable"
+}
+```
+
+On first visit, Fire uses the system's light/dark preference, resolved into one supported preset. Saved preferences restore on later visits; no ninth system preset is stored. Reset removes only this application's key and restores Fire, the current system mode, Left and Comfortable. Palette selection leaves layout unchanged, and layout selection leaves element/mode unchanged. Appearance reset preserves calculator inputs/results; the solver's Reset action preserves appearance.
+
+`appearance-service.js` owns all localStorage access under `secantadia.appearance.v1`. It validates stored JSON and each supported field, ignores unknown fields, resets unsupported versions, and falls back safely on corrupt or unavailable storage. Storage errors leave the session usable in memory. `getPreferences()` returns a frozen copy; `updatePreferences(partial)`, `resetPreferences()` and `subscribe(listener)` form the public interface. Subscriptions return an unsubscribe function, and `destroy()` releases the storage listener. Other tabs receive changes via `storage` events without writing them back, preventing feedback loops.
+
+The module entry point loads in the document head with preload hints and progressive render blocking. It creates the service and applies `data-element`/`data-mode` to `<html>` before mounting visible components, using the same validation/default logic as later updates. This reduces the initial theme flash without a separate inline bootstrap. Native controls inherit the appropriate `color-scheme`.
+
+The workspace controller connects settings callbacks to the service and applies `data-panel-position` and `data-density` through the workspace interface. `workspace.css` controls Grid areas: the navigation rail and panel move together to the opposite side. DOM focus order remains stable: header, navigation, panel, graph, keyboard. Components, active panel, expression, guesses, results and editor selection are retained. The resize divider reverses its drag/arrow direction on the right. Narrow screens stack the panel above the graph and retain the saved desktop side for the next wider viewport.
+
+Comfortable spacing tokens are defined in `css/tokens.css` and Compact overrides them on the workspace in `workspace.css`. Compact reduces panel padding, field gaps, header/navigation sizing and keyboard key height while retaining readable font sizes. Layout changes preserve graph center and zoom; responsive bounds adapt to the available aspect ratio.
+
+The canvas graph reads resolved CSS tokens through `components/function-graph/graph-theme.js`. The controller calls `refreshAppearance()` after a preference change; redraws retain viewport, series and markers. Visual changes do not issue solver or sampling requests; samples already loaded remain available. Expression changes and user-driven graph pan/zoom still request samples when a sampling backend is connected. Optional explicit series/marker colors are preserved; callers supplying them must choose colors with suitable contrast in both modes.
 
 ## Move the function editor
 
@@ -65,7 +107,7 @@ editor.setError("A message from the mathematical parser");
 // Later: anotherContainer.append(editor.element), or editor.destroy().
 ```
 
-Load its stylesheet (or `css/main.css`) and the shared tokens/base styles. Its interface includes `getValue()`, `setValue(value)`, `insertText(text)`, `setError(message)`, `focus()`, `backspace()`, `moveCursor(direction)` and `destroy()`. `setValue` synchronizes state without emitting an event; insertion emits the normal input event. The raw expression is stored separately from labels and examples; no expression evaluation or formatted preview is performed.
+Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base styles. Its interface includes `getValue()`, `setValue(value)`, `insertText(text)`, `setError(message)`, `focus()`, `backspace()`, `moveCursor(direction)` and `destroy()`. `setValue` synchronizes state without emitting an event; insertion emits the normal input event. The raw expression is stored separately from labels and examples; no expression evaluation or formatted preview is performed.
 
 ## Add another panel
 
@@ -78,7 +120,7 @@ Load its stylesheet (or `css/main.css`) and the shared tokens/base styles. Its i
 
 **Connected:** Flask serves the page and all static assets.
 
-**Pending:** Mathematical expression parsing/validation, function sampling, Secant and Newton–Raphson calculations. The prepared route, service and method files are empty; no solver or expression endpoint is registered. This change implements no numerical algorithms, no expression evaluator and no invented curves/results. Calculate validates required finite numeric fields, a positive tolerance and a positive integer iteration limit, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. Algorithm-specific and expression validation belong in the backend, using a restricted mathematical parser rather than `eval`.
+**Pending:** Mathematical expression parsing/validation, function sampling, Secant and Newton–Raphson calculations. The prepared route, service and method files are empty; no solver or expression endpoint is registered. No numerical algorithms or expression evaluator are implemented. Normal Calculate does not fabricate results; the optional, explicitly labeled sample preview uses recorded fixtures. Calculate validates required finite numeric fields, a positive tolerance and a positive integer iteration limit, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. Algorithm-specific and expression validation belong in the backend, using a restricted mathematical parser rather than `eval`.
 
 Once actual routes exist, configure the adapter at the mount point in `static/js/main.js`:
 
@@ -98,13 +140,16 @@ These URLs are examples, not existing routes. Configure either capability indepe
 
 ## Checks
 
-With Flask running, install optional test dependencies and run:
+With Flask running, install the requirements and run:
 
 ```powershell
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt
 python tests/browser_smoke.py
+python tests/appearance_browser.py
 ```
 
 The smoke suite uses an installed Chrome/Edge/Chromium through its debugging protocol. Set `BROWSER_BINARY` to the executable if auto-detection fails and `SECANTADIA_TEST_URL` for a different local server URL. In restricted test environments that cannot start Chromium's sandbox, `SECANTADIA_BROWSER_NO_SANDBOX=1` is an explicit test-only opt-in; the browser uses a temporary profile and loads the local app.
 
 Checks cover the served assets/imports, real module startup, panel persistence, method switching, selected-text insertion with pointer clicks, caret/backspace, numeric and empty-expression validation, explicit unavailable results, reset, pan/zoom/reset, resizing, narrow layouts, standalone editor reparenting, discontinuity gaps, cleanup, stale response protection and browser errors. Desktop/mobile screenshots are saved under ignored `.artifacts/`. Test fixtures do not add a backend or alter production capabilities.
+
+The appearance suite checks all eight presets and all 32 preset/position/density combinations, state/selection/component preservation, canvas series/marker recoloring, absence of solver/sampling reruns, modal focus/Escape, actual cross-tab storage events, reloads, system defaults, corrupt/denied storage, reset isolation, and 390px/320px layouts. Semantic text/background pairs (including accents, statuses and button labels) meet 4.5:1, with a lowest measured ratio of approximately 5.26:1; control borders/focus indicators are checked at 3:1. Graph axes, default curves and root markers are also checked at 3:1 against the graph background. Both suites run in headless Chromium/Edge; screen-reader announcements and other browser engines have not been manually verified.

@@ -1,7 +1,7 @@
 import { METHODS, PARAMETER_FIELDS, DEFAULT_METHOD, DEFAULT_PARAMETERS } from "../../features/calculator/method-config.js";
 import { icon } from "../../js/icons.js";
 
-export function createSolverControls({ onMethodChange, onParameterChange, onCalculate, onReset } = {}) {
+export function createSolverControls({ onMethodChange, onParameterChange, onCalculate, onReset, onLoadSample } = {}) {
   const events = new AbortController();
   const prefix = `solver-${crypto.randomUUID()}`;
   const element = document.createElement("form");
@@ -13,7 +13,8 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
     <p class="solver-controls__description"></p>
     <div class="solver-controls__fields"></div>
     <div class="solver-controls__actions"><button class="solver-controls__calculate" type="submit">Calculate ${icon("arrow")}</button><button class="solver-controls__reset" type="button">Reset</button></div>
-    <p class="solver-controls__connection">Solver backend not connected</p>`;
+    <p class="solver-controls__connection">Solver backend not connected</p>
+    <div class="solver-controls__sample"><button class="solver-controls__sample-button" type="button">${icon("table")} Load sample calculation</button><p>Replaces inputs with a recorded example for the selected method.</p></div>`;
   const select = element.querySelector("select");
   const description = element.querySelector(".solver-controls__description");
   const calculate = element.querySelector(".solver-controls__calculate");
@@ -41,6 +42,7 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
   select.addEventListener("change", () => onMethodChange?.(select.value), { signal: events.signal });
   element.addEventListener("submit", event => { event.preventDefault(); onCalculate?.(); }, { signal: events.signal });
   element.querySelector(".solver-controls__reset").addEventListener("click", () => onReset?.(), { signal: events.signal });
+  element.querySelector(".solver-controls__sample-button").addEventListener("click", () => onLoadSample?.(), { signal: events.signal });
 
   function update({ method = DEFAULT_METHOD, parameters = DEFAULT_PARAMETERS, calculation = {} } = {}) {
     select.value = method;

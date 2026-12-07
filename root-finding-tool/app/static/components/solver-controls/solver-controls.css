@@ -108,3 +108,9 @@
     margin: 12px 0 0; 
     text-align: center; 
 }
+
+.solver-controls__sample { margin-top: 21px; padding-top: 17px; border-top: 1px solid var(--color-divider); }
+.solver-controls__sample-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: var(--space-control-y) 8px; border: 1px solid var(--color-border); border-radius: 4px; color: var(--color-accent); background: var(--color-surface-raised); font-size: 12px; }
+.solver-controls__sample-button:hover { background: var(--color-accent-soft); }
+.solver-controls__sample-button svg { width: 16px; height: 16px; }
+.solver-controls__sample p { color: var(--color-text-muted); font-size: 10px; line-height: 1.7; margin: 8px 0 0; }

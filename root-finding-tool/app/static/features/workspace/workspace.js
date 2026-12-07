@@ -43,7 +43,7 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   const header = createAppHeader({ onTogglePanel: actions.togglePanel, onToggleKeyboard: actions.toggleKeyboard, onAppearance: actions.openAppearance, appearanceDialogId: settings.element.id });
   const navigation = createNavigationRail({ onNavigate: actions.navigate });
   const editor = createFunctionEditor({ onChange: actions.expressionChange });
-  const solver = createSolverControls({ onMethodChange: actions.methodChange, onParameterChange: actions.parameterChange, onCalculate: actions.calculate, onReset: actions.reset });
+  const solver = createSolverControls({ onMethodChange: actions.methodChange, onParameterChange: actions.parameterChange, onCalculate: actions.calculate, onReset: actions.reset, onLoadSample: actions.loadSample });
   const graph = createFunctionGraph({ onViewportChange: actions.viewportChange });
   const keyboard = createMathKeyboard({ onAction: actions.keyboardAction, onClose: actions.closeKeyboard });
   const summary = createResultSummary();

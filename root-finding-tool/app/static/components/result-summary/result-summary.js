@@ -5,16 +5,23 @@ export function createResultSummary() {
   element.className = "result-summary";
   element.setAttribute("aria-label", "Calculation result");
   element.setAttribute("aria-live", "polite");
-  element.innerHTML = `<h3 class="result-summary__heading">Result</h3><div class="result-summary__empty">${icon("graph")}<p></p></div><div class="result-summary__values" hidden><p class="result-summary__status"></p><dl></dl><p class="result-summary__reason"></p></div>`;
+  element.innerHTML = `<h3 class="result-summary__heading" tabindex="-1">Result</h3><p class="result-summary__notice" hidden></p><div class="result-summary__empty">${icon("graph")}<p></p></div><div class="result-summary__values" hidden><p class="result-summary__status"></p><dl></dl><p class="result-summary__reason"></p></div>`;
   const empty = element.querySelector(".result-summary__empty");
   const values = element.querySelector(".result-summary__values");
   return {
     element,
-    update({ status = "idle", result = null, message = "" } = {}) {
+    reveal() {
+      element.querySelector(".result-summary__heading").focus({ preventScroll: true });
+      element.scrollIntoView({ block: "nearest" });
+    },
+    update({ status = "idle", result = null, message = "", notice = "" } = {}) {
       const hasResult = status === "success" && result;
       empty.hidden = Boolean(hasResult);
       values.hidden = !hasResult;
       element.dataset.status = status;
+      const noticeElement = element.querySelector(".result-summary__notice");
+      noticeElement.textContent = hasResult ? notice : "";
+      noticeElement.hidden = !hasResult || !notice;
       if (!hasResult) {
         const messages = { idle: "Your root estimate will appear here after a calculation.", loading: "Waiting for the solver…", unavailable: "Solver backend not connected.", error: "The calculation could not be completed.", stale: "Inputs changed. Calculate again to see an updated result.", invalid: "Check your expression and solver parameters." };
         empty.querySelector("p").textContent = message || messages[status] || messages.idle;
