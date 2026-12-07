@@ -1,0 +1,109 @@
+.solver-controls { 
+    padding: 23px 21px; 
+}
+
+.solver-controls__label, .solver-controls__field label { 
+    display: block; 
+    color: #706979; 
+    font-size: 12px; 
+    font-weight: 600; 
+    margin-bottom: 8px; 
+}
+
+.solver-controls__select { 
+    width: 100%; 
+    background: #fff; 
+    color: #42394e; 
+    border: 1px solid #dad5e5; 
+    border-radius: 4px; 
+    padding: 10px; 
+    font-size: 13px; 
+}
+
+.solver-controls__description { 
+    margin: 11px 0 23px; 
+    min-height: 36px; 
+    color: #8c8594; 
+    font-size: 11px; 
+    line-height: 1.7; 
+}
+
+.solver-controls__fields { 
+    display: grid; 
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr); 
+    gap: 19px 12px; 
+}
+
+.solver-controls__field--tolerance, .solver-controls__field--maxIterations { 
+    grid-column: 1 / -1; 
+}
+
+.solver-controls__field input { 
+    width: 100%; 
+    min-width: 0; 
+    padding: 10px; 
+    border: 1px solid #ded9e7; 
+    border-radius: 4px; 
+    color: #51485e; 
+    background: #fff; 
+    font: 13px Consolas, monospace; 
+}
+
+.solver-controls__field input[aria-invalid="true"] { 
+    border-color: var(--color-danger); 
+}
+
+.solver-controls__error { 
+    margin: 6px 0 0; 
+    font-size: 11px; 
+    line-height: 1.5; 
+    color: var(--color-danger); 
+}
+
+.solver-controls__actions { 
+    display: flex; 
+    gap: 9px; 
+    margin-top: 25px; 
+}
+
+.solver-controls__calculate { 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    flex: 1; 
+    padding: 11px 14px; 
+    border: 1px solid var(--color-accent); 
+    border-radius: 5px; 
+    color: #fff; 
+    background: var(--color-accent); 
+    font-size: 13px; 
+}
+
+.solver-controls__calculate svg { 
+    width: 17px; 
+    height: 17px; 
+}
+
+.solver-controls__calculate:hover { 
+    background: var(--color-accent-hover); 
+}
+
+.solver-controls__reset { 
+    padding: 11px 14px; 
+    border: 1px solid #ded9e7; 
+    border-radius: 5px; 
+    color: #7b7286; 
+    background: #fff; 
+    font-size: 12px; 
+}
+
+.solver-controls__reset:hover { 
+    background: #f7f5fb; 
+}
+
+.solver-controls__connection { 
+    font-size: 10px; 
+    color: #98909f; 
+    margin: 12px 0 0; 
+    text-align: center; 
+}
