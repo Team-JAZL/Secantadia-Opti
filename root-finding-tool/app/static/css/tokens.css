@@ -1,13 +1,14 @@
 :root {
-  --color-accent: #6854d9;
-  --color-accent-hover: #5540c3;
-  --color-accent-soft: #f0edff;
-  --color-text: #303039;
-  --color-muted: #76757f;
-  --color-border: #e2e1e7;
-  --color-surface: #fff;
-  --color-danger: #b1374a;
-  --color-focus: #8c7aef;
   --font-ui: "Segoe UI", Arial, sans-serif;
-  --shadow-panel: 2px 0 5px #2723330c;
+  --space-panel-x: 21px;
+  --space-panel-y: 24px;
+  --space-section: 24px;
+  --space-fields: 19px;
+  --space-control-y: 10px;
+  --size-header: 66px;
+  --size-panel-heading: 47px;
+  --size-nav-item: 65px;
+  --space-nav-y: 18px;
+  --size-key: 39px;
+  --size-keyboard: 222px;
 }

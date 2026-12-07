@@ -1,4 +1,5 @@
 @import "./tokens.css";
+@import "../appearance/appearance.css";
 @import "./base.css";
 @import "../components/app-header/app-header.css";
 @import "../components/navigation-rail/navigation-rail.css";
@@ -8,4 +9,5 @@
 @import "../components/math-keyboard/math-keyboard.css";
 @import "../components/result-summary/result-summary.css";
 @import "../components/iteration-table/iteration-table.css";
+@import "../components/appearance-settings/appearance-settings.css";
 @import "../features/workspace/workspace.css";

@@ -1,4 +1,5 @@
 import { icon } from "../../js/icons.js";
+import { readGraphTheme } from "./graph-theme.js";
 
 const INITIAL_SCALE = 50;
 const MIN_SCALE = 8;
@@ -31,6 +32,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   let frame = 0;
   let drag = null;
   let destroyed = false;
+  let theme = null;
 
   function viewportAt(centerX, centerY, scale) {
     return { xMin: centerX - width / (2 * scale), xMax: centerX + width / (2 * scale), yMin: centerY - height / (2 * scale), yMax: centerY + height / (2 * scale) };
@@ -43,23 +45,25 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     if (!frame && !destroyed) frame = requestAnimationFrame(() => { frame = 0; draw(); });
   }
 
-  function commit(nextBounds) {
+  function commit(nextBounds, source = "interaction") {
     bounds = nextBounds;
-    onViewportChange?.({ ...bounds });
+    onViewportChange?.({ ...bounds }, { source });
     scheduleDraw();
   }
 
   function resize() {
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    const nextPixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+    if (width === rect.width && height === rect.height && pixelRatio === nextPixelRatio) return;
     const scale = scaleOf();
     const center = centerOf();
     width = rect.width;
     height = rect.height;
-    pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+    pixelRatio = nextPixelRatio;
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
-    commit(viewportAt(center.x, center.y, scale));
+    commit(viewportAt(center.x, center.y, scale), "resize");
   }
 
   function zoom(factor, anchorX = width / 2, anchorY = height / 2) {
@@ -85,10 +89,11 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   
   function draw() {
     if (!context || !bounds || !width || !height) return;
+    theme ||= readGraphTheme(element);
     const ctx = context;
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, width, height);
     const scale = scaleOf();
     const toX = x => (x - bounds.xMin) * scale;
@@ -110,11 +115,11 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       }
       ctx.stroke();
     }
-    grid(minor, "#e9e7ef");
-    grid(major, "#bebac8");
+    grid(minor, theme.gridMinor);
+    grid(major, theme.gridMajor);
     const axisX = toX(0);
     const axisY = toY(0);
-    ctx.strokeStyle = "#58535f";
+    ctx.strokeStyle = theme.axis;
     ctx.lineWidth = 1;
     ctx.beginPath();
     if (axisY >= 0 && axisY <= height) {
@@ -126,7 +131,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       ctx.moveTo(axisX - 4, 5); ctx.lineTo(axisX, 1); ctx.lineTo(axisX + 4, 5);
     }
     ctx.stroke();
-    ctx.fillStyle = "#56505e";
+    ctx.fillStyle = theme.tickLabel;
     ctx.font = '11px "Segoe UI", Arial, sans-serif';
     const tickY = Math.min(height - 10, Math.max(15, axisY + 16));
     const tickX = Math.min(width - 13, Math.max(28, axisX - 8));
@@ -152,7 +157,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.clip();
     for (const item of series) {
       ctx.beginPath();
-      ctx.strokeStyle = item.color || "#6854d9";
+      ctx.strokeStyle = item.color || theme.functionCurve;
       ctx.lineWidth = 2;
       let previous = null;
       for (const point of item.points || []) {
@@ -170,8 +175,11 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       if (!Number.isFinite(marker.x) || !Number.isFinite(marker.y)) continue;
       const x = toX(marker.x);
       const y = toY(marker.y);
-      ctx.fillStyle = marker.color || "#6854d9";
+      ctx.fillStyle = marker.color || theme.rootMarker;
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = theme.background;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       if (marker.label) { ctx.font = '12px "Segoe UI", sans-serif'; ctx.textAlign = "left"; ctx.fillText(String(marker.label), x + 8, y - 10); }
     }
     ctx.restore();
@@ -214,6 +222,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   window.addEventListener("resize", resize, { signal: events.signal });
   return {
     element,
+    refreshAppearance() { theme = readGraphTheme(element); scheduleDraw(); },
     getViewport: () => bounds ? { ...bounds } : null,
     setViewport(nextBounds) {
       if (!nextBounds || !["xMin", "xMax", "yMin", "yMax"].every(key => Number.isFinite(nextBounds[key])) || nextBounds.xMax <= nextBounds.xMin || nextBounds.yMax <= nextBounds.yMin) return;
