@@ -1,0 +1,35 @@
+.workspace {
+  height: 100dvh;
+  display: grid;
+  outline: 1px dashed #999;
+
+  grid-template-columns:
+    4.5rem
+    minmax(16rem, 22rem)
+    minmax(0, 1fr);
+
+  grid-template-rows: auto minmax(0, 1fr) auto;
+
+  grid-template-areas:
+    "header header header"
+    "navigation panel graph"
+    "keyboard keyboard keyboard";
+}
+
+.workspace__header     { grid-area: header; }
+.workspace__navigation { grid-area: navigation; }
+.workspace__panel      { grid-area: panel; }
+.workspace__graph      { grid-area: graph; }
+.workspace__keyboard   { grid-area: keyboard; }
+
+.workspace__panel {
+  background: #f3f4f6;
+  min-height: 0;
+  overflow: auto;
+}
+
+.workspace__graph {
+  min-width: 0;
+  min-height: 0;
+  background: #eef6ff;
+}
