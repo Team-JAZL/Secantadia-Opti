@@ -1,0 +1,152 @@
+.math-keyboard { 
+    position: relative; 
+    height: 100%; 
+    background: #f3f2f8; 
+    padding: 6px 48px 10px; 
+    overflow: auto; 
+    overscroll-behavior: contain; 
+}
+
+.math-keyboard__inner { 
+    width: 640px; 
+    max-width: 100%; 
+    min-width: 470px; 
+    margin: 0 auto; 
+}
+
+.math-keyboard__toolbar { 
+    height: 34px; 
+    display: flex; 
+    align-items: flex-start; 
+    gap: 16px; 
+}
+
+.math-keyboard__tabs { 
+    display: flex; 
+    align-items: center; 
+    gap: 9px; 
+}
+
+.math-keyboard__tabs button { 
+    min-width: 46px; 
+    height: 29px; 
+    border: 0; 
+    border-radius: 18px; 
+    background: transparent; 
+    color: #4f4859; 
+    font-size: 15px; 
+    padding: 3px 10px; 
+}
+
+.math-keyboard__tabs button[aria-selected="true"] { 
+    background: #a792ff; 
+    color: #251c4c; 
+}
+
+.math-keyboard__hint { 
+    margin-left: auto; 
+    padding-top: 8px; 
+    color: #a298af; 
+    font-size: 10px; 
+}
+
+.math-keyboard__keys { 
+    display: grid; 
+    grid-template-columns: 1fr 1.25fr; 
+    gap: 17px; 
+}
+
+.math-keyboard__functions { 
+    display: grid; 
+    grid-template-columns: repeat(4, minmax(0,1fr)); 
+    gap: 4px; 
+}
+
+.math-keyboard__numpad { 
+    display: grid; 
+    grid-template-columns: repeat(5, minmax(0,1fr)); 
+    gap: 4px; 
+}
+
+.math-keyboard__key { 
+    display: grid; 
+    place-items: center; 
+    height: 39px; 
+    padding: 0; 
+    border: 0; 
+    border-radius: 7px; 
+    color: #37323d; 
+    background: #fff; 
+    font-size: 18px; 
+    user-select: none; 
+    touch-action: manipulation; 
+}
+
+.math-keyboard__functions .math-keyboard__key { 
+    font: italic 17px Georgia, serif; 
+}
+
+.math-keyboard__key--action { 
+    background: #d6d3df; 
+}
+
+.math-keyboard__key:hover { 
+    background: #e8e1ff; 
+    color: var(--color-accent); 
+}
+
+.math-keyboard__key:active { 
+    background: #d8ccff; 
+}
+
+.math-keyboard__key svg { 
+    width: 21px; 
+    height: 21px; 
+}
+
+.math-keyboard__close { 
+    display: grid; 
+    place-items: center; 
+    position: absolute; 
+    right: 13px; 
+    top: 10px; 
+    width: 28px; 
+    height: 28px; 
+    padding: 0; 
+    background: transparent; 
+    border: 0; 
+    border-radius: 4px; 
+    color: #89818f; 
+}
+
+.math-keyboard__close:hover { 
+    background: #e8e4f0; 
+}
+
+@media (max-width: 640px) { 
+    .math-keyboard { 
+        padding-left: 10px; 
+        padding-right: 10px; 
+    } 
+    
+    .math-keyboard__inner {
+        margin: 0; 
+    } 
+    
+    .math-keyboard__hint { 
+        margin-right: 20px; 
+    }
+
+    .math-keyboard__keys { 
+        gap: 10px; 
+    } 
+    
+    .math-keyboard__close { 
+        position: sticky; 
+        display: block; 
+        top: 0; 
+        float: right; 
+        margin-top: -200px; 
+        right: 0; 
+    } 
+}
