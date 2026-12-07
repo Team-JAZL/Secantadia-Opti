@@ -9,13 +9,17 @@ import { createIterationTable } from "../../components/iteration-table/iteration
 import { createWorkspaceState } from "./workspace-state.js";
 import { createWorkspaceController } from "./workspace-controller.js";
 import { createApi } from "../../js/api.js";
+import { createAppearanceService } from "../../appearance/appearance-service.js";
+import { createAppearanceSettings } from "../../components/appearance-settings/appearance-settings.js";
 import { icon } from "../../js/icons.js";
 
-export function mountWorkspace(container, { api = createApi() } = {}) {
+export function mountWorkspace(container, { api = createApi(), appearance } = {}) {
   if (!container) throw new Error("Secantadia needs a mount container.");
   const events = new AbortController();
   const state = createWorkspaceState();
-  const controller = createWorkspaceController({ state, api });
+  const ownsAppearance = !appearance;
+  const preferenceService = appearance || createAppearanceService();
+  const controller = createWorkspaceController({ state, api, appearance: preferenceService });
   const { actions } = controller;
   const element = document.createElement("div");
   element.className = "workspace";
@@ -35,7 +39,8 @@ export function mountWorkspace(container, { api = createApi() } = {}) {
     <main class="workspace__graph"></main>
     <section class="workspace__keyboard" id="workspace-keyboard" aria-label="Mathematical keyboard"></section>
   `;
-  const header = createAppHeader({ onTogglePanel: actions.togglePanel, onToggleKeyboard: actions.toggleKeyboard });
+  const settings = createAppearanceSettings({ preferences: preferenceService.getPreferences(), onChange: actions.appearanceChange, onReset: actions.resetAppearance, onClose: actions.appearanceClosed });
+  const header = createAppHeader({ onTogglePanel: actions.togglePanel, onToggleKeyboard: actions.toggleKeyboard, onAppearance: actions.openAppearance, appearanceDialogId: settings.element.id });
   const navigation = createNavigationRail({ onNavigate: actions.navigate });
   const editor = createFunctionEditor({ onChange: actions.expressionChange });
   const solver = createSolverControls({ onMethodChange: actions.methodChange, onParameterChange: actions.parameterChange, onCalculate: actions.calculate, onReset: actions.reset });
@@ -51,6 +56,7 @@ export function mountWorkspace(container, { api = createApi() } = {}) {
   element.querySelector(".workspace__graph").append(graph.element);
   const keyboardRegion = element.querySelector(".workspace__keyboard");
   keyboardRegion.append(keyboard.element);
+  element.append(settings.element);
   const panel = element.querySelector(".workspace__panel");
   const panelHeading = element.querySelector(".workspace__panel-heading h1");
   const resizeHandle = element.querySelector(".workspace__resize");
@@ -62,6 +68,11 @@ export function mountWorkspace(container, { api = createApi() } = {}) {
   let resizeDrag;
   let resizeFrame = 0;
   let pendingWidth;
+
+  function applyPreferences(preferences) {
+    element.dataset.panelPosition = preferences.panelPosition;
+    element.dataset.density = preferences.density;
+  }
 
   function setLayout(next) {
     if (next.panelCollapsed && !lastPanelCollapsed && panel.contains(document.activeElement)) element.querySelector(".app-header__menu").focus();
@@ -88,14 +99,14 @@ export function mountWorkspace(container, { api = createApi() } = {}) {
   const clampWidth = value => Math.max(280, Math.min(520, element.clientWidth - 300, value));
   resizeHandle.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
-    resizeDrag = { x: event.clientX, width: state.get().panelWidth };
+    resizeDrag = { x: event.clientX, width: state.get().panelWidth, direction: element.dataset.panelPosition === "right" ? -1 : 1 };
     resizeHandle.setPointerCapture(event.pointerId);
     element.classList.add("workspace--resizing");
     event.preventDefault();
   }, { signal: events.signal });
   resizeHandle.addEventListener("pointermove", event => {
     if (!resizeDrag) return;
-    pendingWidth = Math.round(clampWidth(resizeDrag.width + event.clientX - resizeDrag.x));
+    pendingWidth = Math.round(clampWidth(resizeDrag.width + (event.clientX - resizeDrag.x) * resizeDrag.direction));
     if (!resizeFrame) resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; actions.resizePanel(pendingWidth); });
   }, { signal: events.signal });
   const stopResize = () => { resizeDrag = null; element.classList.remove("workspace--resizing"); };
@@ -103,16 +114,18 @@ export function mountWorkspace(container, { api = createApi() } = {}) {
   resizeHandle.addEventListener("keydown", event => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const width = event.key === "Home" ? 280 : event.key === "End" ? 520 : state.get().panelWidth + (event.key === "ArrowLeft" ? -16 : 16);
+    const direction = element.dataset.panelPosition === "right" ? -1 : 1;
+    const width = event.key === "Home" ? 280 : event.key === "End" ? 520 : state.get().panelWidth + (event.key === "ArrowLeft" ? -16 : 16) * direction;
     actions.resizePanel(clampWidth(width));
   }, { signal: events.signal });
   container.append(element);
-  controller.connect({ header, navigation, editor, solver, graph, keyboard, summary, table, setLayout });
+  controller.connect({ header, navigation, editor, solver, graph, keyboard, summary, table, settings, setLayout, applyPreferences });
   return () => {
     controller.destroy();
     events.abort();
     cancelAnimationFrame(resizeFrame);
-    for (const component of [header, navigation, editor, solver, graph, keyboard, summary, table]) component.destroy();
+    for (const component of [settings, header, navigation, editor, solver, graph, keyboard, summary, table]) component.destroy();
+    if (ownsAppearance) preferenceService.destroy();
     state.destroy();
     element.remove();
   };

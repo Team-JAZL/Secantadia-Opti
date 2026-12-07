@@ -1,9 +1,10 @@
 import { BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
 
-export function createWorkspaceController({ state, api }) {
+export function createWorkspaceController({ state, api, appearance }) {
   let components;
   let unsubscribe;
+  let unsubscribeAppearance;
   let solverRequest;
   let plotRequest;
   let plotTimer;
@@ -90,17 +91,26 @@ export function createWorkspaceController({ state, api }) {
       components.table.setData(result?.columns || [], result?.rows || [], next.calculation.status === "stale" ? "Inputs changed. Run another calculation to see updated iterations." : "");
     }
     if (next.viewport !== previous.viewport) components.graph.setViewport(next.viewport);
-    if (next.expression !== previous.expression || next.viewport !== previous.viewport) schedulePlot();
+    if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) schedulePlot();
+  }
+  function renderAppearance(preferences) {
+    components.applyPreferences(preferences);
+    components.settings.update(preferences);
+    components.graph.refreshAppearance();
   }
   const actions = {
     navigate,
+    openAppearance() { components.settings.open(components.header.appearanceButton); components.header.setAppearanceOpen(true); },
+    appearanceClosed() { components.header.setAppearanceOpen(false); },
+    appearanceChange(partial) { appearance?.updatePreferences(partial); },
+    resetAppearance() { appearance?.resetPreferences(); },
     togglePanel() { state.update({ panelCollapsed: !state.get().panelCollapsed }); },
     toggleKeyboard() { state.update({ keyboardVisible: !state.get().keyboardVisible }); },
     closeKeyboard() { state.update({ keyboardVisible: false }); },
     expressionChange(expression) { invalidate({ expression }); },
     methodChange(method) { invalidate({ method }); },
     parameterChange(key, value) { invalidate({ parameters: { ...state.get().parameters, [key]: value } }); },
-    viewportChange(viewport) { state.update({ viewport }); },
+    viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
     resizePanel(panelWidth) { state.update({ panelWidth }); },
     calculate,
     reset() {
@@ -126,6 +136,10 @@ export function createWorkspaceController({ state, api }) {
       components.solver.setConnected(api.capabilities.solver);
       unsubscribe = state.subscribe(render);
       render(state.get());
+      if (appearance) {
+        unsubscribeAppearance = appearance.subscribe(renderAppearance);
+        renderAppearance(appearance.getPreferences());
+      }
     },
     destroy() {
       destroyed = true;
@@ -133,6 +147,7 @@ export function createWorkspaceController({ state, api }) {
       clearTimeout(plotTimer);
       solverRequest?.abort(); plotRequest?.abort();
       unsubscribe?.();
+      unsubscribeAppearance?.();
     },
   };
 }
