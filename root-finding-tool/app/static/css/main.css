@@ -1,1 +1,11 @@
+@import "./tokens.css";
+@import "./base.css";
+@import "../components/app-header/app-header.css";
+@import "../components/navigation-rail/navigation-rail.css";
+@import "../components/function-editor/function-editor.css";
+@import "../components/solver-controls/solver-controls.css";
+@import "../components/function-graph/function-graph.css";
+@import "../components/math-keyboard/math-keyboard.css";
+@import "../components/result-summary/result-summary.css";
+@import "../components/iteration-table/iteration-table.css";
 @import "../features/workspace/workspace.css";

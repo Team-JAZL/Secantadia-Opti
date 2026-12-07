@@ -1,4 +1,9 @@
-import { mountWorkspace } from
-  "../features/workspace/workspace.js";
+import { mountWorkspace } from "../features/workspace/workspace.js";
 
-mountWorkspace(document.querySelector("#app"));
+const unmount = mountWorkspace(document.querySelector("#app"));
+function handlePageHide(event) {
+  if (event.persisted) return;
+  unmount();
+  window.removeEventListener("pagehide", handlePageHide);
+}
+window.addEventListener("pagehide", handlePageHide);

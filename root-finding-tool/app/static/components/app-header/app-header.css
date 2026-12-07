@@ -1,0 +1,96 @@
+.app-header { 
+    height: 100%; 
+    display: flex; 
+    align-items: center; 
+    gap: 19px; 
+    padding: 0 24px 0 18px; 
+    background: #fff; 
+}
+
+.app-header__menu { 
+    display: grid; 
+    place-items: center; 
+    width: 36px; 
+    height: 36px; 
+    border: 0; 
+    border-radius: 5px; 
+    color: #77757c; 
+    background: transparent; 
+    flex-shrink: 0; 
+}
+
+.app-header__menu:hover { 
+    background: #f3f2f6; 
+}
+
+.app-header__brand { 
+    display: flex; 
+    align-items: center; 
+    gap: 9px; 
+    color: #65616c; 
+    text-decoration: none; 
+    font-size: 27px; 
+    font-weight: 400; 
+    letter-spacing: -.9px; 
+    white-space: nowrap; 
+}
+.app-header__logo { 
+    color: var(--color-accent);
+}
+
+.app-header__description { 
+    color: #7c7983; 
+    font-size: 17px; 
+    padding-left: 20px; 
+    border-left: 1px solid var(--color-border); 
+}
+
+.app-header__keyboard { 
+    margin-left: auto; 
+    display: flex; 
+    align-items: center; 
+    gap: 9px; 
+    border: 1px solid var(--color-border); 
+    border-radius: 22px; 
+    background: #fff; 
+    color: #66616f; 
+    padding: 9px 15px; 
+    font-size: 13px; 
+    white-space: nowrap; 
+}
+
+.app-header__keyboard--active { 
+    color: var(--color-accent); 
+    background: #f7f5ff; 
+    border-color: #dcd5fb; 
+}
+
+.app-header__keyboard:hover { 
+    background: var(--color-accent-soft); 
+}
+
+@media (max-width: 760px) { 
+    .app-header { 
+        gap: 12px; 
+        padding: 0 14px; 
+    } 
+    
+    .app-header__description { 
+        display: none; 
+    } 
+}
+
+@media (max-width: 420px) { 
+    .app-header__brand { 
+        font-size: 23px; 
+        gap: 5px; 
+    } 
+    
+    .app-header__keyboard { 
+        padding: 8px; 
+    } 
+    
+    .app-header__keyboard span { 
+        display: none; 
+    } 
+}

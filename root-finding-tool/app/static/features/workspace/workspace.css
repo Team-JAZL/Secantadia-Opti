@@ -1,35 +1,256 @@
 .workspace {
+  --panel-width: 320px;
+  --keyboard-height: 222px;
   height: 100dvh;
+  width: 100%;
+  overflow: hidden;
   display: grid;
-  outline: 1px dashed #999;
-
-  grid-template-columns:
-    4.5rem
-    minmax(16rem, 22rem)
-    minmax(0, 1fr);
-
-  grid-template-rows: auto minmax(0, 1fr) auto;
-
-  grid-template-areas:
-    "header header header"
-    "navigation panel graph"
-    "keyboard keyboard keyboard";
+  grid-template-columns: 72px minmax(0, min(var(--panel-width), 45vw)) minmax(0, 1fr);
+  grid-template-rows: 66px minmax(0, 1fr) var(--keyboard-height);
+  grid-template-areas: "header header header" "navigation panel graph" "keyboard keyboard keyboard";
 }
 
-.workspace__header     { grid-area: header; }
-.workspace__navigation { grid-area: navigation; }
-.workspace__panel      { grid-area: panel; }
-.workspace__graph      { grid-area: graph; }
-.workspace__keyboard   { grid-area: keyboard; }
-
-.workspace__panel {
-  background: #f3f4f6;
-  min-height: 0;
-  overflow: auto;
+.workspace--panel-collapsed { 
+    grid-template-columns: 72px 0 minmax(0, 1fr); 
 }
 
-.workspace__graph {
-  min-width: 0;
-  min-height: 0;
-  background: #eef6ff;
+.workspace--keyboard-closed { 
+    --keyboard-height: 0px; 
+}
+
+.workspace__header { 
+    grid-area: header; 
+    z-index: 4; 
+    border-bottom: 1px solid #d8d6df; 
+    box-shadow: 0 1px 3px #2c273512; 
+}
+
+.workspace__navigation { 
+    grid-area: navigation; 
+    min-height: 0; 
+    overflow-y: auto; 
+    border-right: 1px solid var(--color-border); 
+    z-index: 3; 
+}
+
+.workspace__panel { 
+    grid-area: panel; 
+    position: relative; 
+    display: flex; 
+    flex-direction: column;
+    min-width: 0; 
+    min-height: 0; 
+    background: #fff; 
+    border-right: 1px solid #d5d2dd; 
+    box-shadow: var(--shadow-panel); 
+    z-index: 2; 
+}
+
+.workspace__graph { 
+    grid-area: graph; 
+    min-width: 0; 
+    min-height: 0; 
+}
+
+.workspace__keyboard { 
+    grid-area: keyboard; 
+    min-width: 0; 
+    min-height: 0; 
+    border-top: 1px solid #e2dfea; 
+    z-index: 4; 
+}
+
+.workspace__panel-heading { 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    min-height: 47px; 
+    padding: 0 18px 0 22px; 
+    border-bottom: 1px solid #d8d0fc; 
+    flex-shrink: 0; 
+}
+
+.workspace__panel-heading h1 { 
+    margin: 0; 
+    color: #6b6179; 
+    font-size: 13px; 
+    font-weight: 500; 
+}
+
+.workspace__panel-close { 
+    width: 27px; 
+    height: 27px; 
+    display: grid; 
+    place-items: center; 
+    padding: 0; 
+    border: 0; 
+    border-radius: 4px; 
+    color: #aaa2b2; 
+    background: transparent; 
+}
+
+.workspace__panel-close svg { 
+    width: 16px; 
+    height: 16px; 
+}
+
+.workspace__panel-close:hover { 
+    background: #f5f2fb; 
+    color: var(--color-accent); 
+}
+
+.workspace__panel-body { 
+    flex: 1; 
+    min-height: 0; 
+    overflow: auto; 
+    overscroll-behavior: contain; 
+    scrollbar-width: thin; 
+    scrollbar-color: #dcd7e5 transparent; 
+}
+.workspace__panel-body::-webkit-scrollbar { 
+    width: 6px; 
+    height: 6px; 
+}
+.workspace__view { 
+    min-height: 100%; 
+}
+
+.workspace__view[data-panel="function"] { 
+    display: flex; 
+    flex-direction: column; 
+}
+
+.workspace__function-note { 
+    display: flex; 
+    gap: 11px; 
+    margin: 9px 21px 25px; 
+    padding-top: 22px; 
+    border-top: 1px solid #eeeaf3; 
+    color: #b2a7c0; 
+}
+
+.workspace__function-note > svg { 
+    flex-shrink: 0; 
+    width: 16px; 
+    height: 16px; 
+    margin-top: 2px; 
+}
+
+.workspace__function-note h2 { 
+    margin: 0 0 7px; 
+    font-size: 11px; 
+    font-weight: 500; 
+    color: #8e839b; 
+}
+
+.workspace__function-note p { 
+    margin: 0; 
+    font-size: 11px; 
+    line-height: 1.8; 
+    color: #a298ad; 
+}
+
+.workspace__open-solver { 
+    margin: 13px 0 0; 
+    padding: 0; 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; 
+    border: 0; 
+    background: transparent; 
+    color: #8d78b2; 
+    font-size: 11px; 
+}
+
+.workspace__open-solver svg { 
+    width: 14px; 
+    height: 14px; 
+}
+
+.workspace__open-solver:hover { 
+    color: var(--color-accent); 
+}
+
+.workspace__integration-note { 
+    margin-top: auto; 
+    padding: 22px; 
+    color: #b0a6bb; 
+    font-size: 10px; 
+    line-height: 1.8; 
+}
+
+.workspace__resize { 
+    position: absolute; 
+    z-index: 5; 
+    right: -4px; 
+    top: 47px; 
+    bottom: 0; 
+    width: 8px; 
+    cursor: col-resize; 
+    touch-action: none; 
+}
+
+.workspace__resize::after { 
+    content: ""; 
+    position: absolute; 
+    width: 3px; 
+    height: 29px; 
+    top: calc(50% - 15px); 
+    left: 2px; 
+    background: #d8d4df; 
+    border-radius: 3px; 
+}
+
+.workspace__resize:hover::after, .workspace__resize:focus-visible::after { 
+    background: var(--color-accent); 
+}
+
+.workspace--resizing, .workspace--resizing * { 
+    cursor: col-resize !important; 
+    user-select: none; 
+}
+
+@media (max-width: 700px) {
+  .workspace {
+    --keyboard-height: min(222px, 34dvh);
+    grid-template-columns: 64px 0 minmax(0, 1fr);
+    grid-template-rows: 60px minmax(0, .8fr) minmax(80px, 1fr) var(--keyboard-height);
+    grid-template-areas: "header header header" "navigation panel panel" "navigation graph graph" "keyboard keyboard keyboard";
+  }
+
+  .workspace--keyboard-closed { 
+    --keyboard-height: 0px; 
+    }
+
+  .workspace--panel-collapsed { 
+    grid-template-rows: 60px 0 minmax(80px, 1fr) var(--keyboard-height); 
+    }
+
+  .workspace__panel { 
+    border-right: 0; 
+    border-bottom: 1px solid #d8d3e1; 
+    }
+
+  .workspace__panel-heading { 
+    min-height: 39px; 
+    }
+
+  .workspace__resize { 
+    display: none; 
+    }
+
+  .workspace__integration-note { 
+    display: none; 
+    }
+    
+}
+@media (max-height: 480px) and (min-width: 701px) { 
+    .workspace { 
+        --keyboard-height: 180px; 
+        grid-template-rows: 54px minmax(0, 1fr) var(--keyboard-height); 
+    } 
+    
+    .workspace--keyboard-closed { 
+        --keyboard-height: 0px; 
+    } 
 }
