@@ -1,0 +1,13 @@
+:root {
+  --color-accent: #6854d9;
+  --color-accent-hover: #5540c3;
+  --color-accent-soft: #f0edff;
+  --color-text: #303039;
+  --color-muted: #76757f;
+  --color-border: #e2e1e7;
+  --color-surface: #fff;
+  --color-danger: #b1374a;
+  --color-focus: #8c7aef;
+  --font-ui: "Segoe UI", Arial, sans-serif;
+  --shadow-panel: 2px 0 5px #2723330c;
+}
