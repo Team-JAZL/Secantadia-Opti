@@ -1,5 +1,6 @@
 // Only trusted, static SVG paths belong here. User content uses textContent.
 const paths = {
+  palette: '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.1-2.5H18a3 3 0 0 0 3-3C21 7 17 3 12 3Z"/><circle cx="7.5" cy="10" r=".8"/><circle cx="10.5" cy="6.8" r=".8"/><circle cx="15" cy="7.5" r=".8"/><circle cx="6.8" cy="14" r=".8"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   function: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2m-8 3h2m4 0h2"/>',
   solver: '<path d="m5 7 2 2 4-4M14 7h6M5 15l2 2 4-4m3 2h6M14 20h6"/>',
