@@ -1,3 +1,5 @@
+import { residualAssessment } from "../calculator/residual-diagnostics.js";
+
 // Coordinates come only from the committed backend snapshot, never a JS evaluator.
 export function createCalculationMarkers(calculation) {
   if (calculation.status !== "success" || calculation.source === "sample" || !calculation.result) return [];
@@ -8,15 +10,16 @@ export function createCalculationMarkers(calculation) {
     label: `${point.role === "x1" ? "x₁" : "x₀"} (${format(point.x)}, ${format(point.y)})`,
   }));
   if (!Number.isFinite(result.root)) return markers;
-  const residualOK = result.residualQuality?.below_tolerance === true;
+  const assessment = residualAssessment(result);
+  const residualOK = assessment === true;
   const accepted = result.converged && residualOK;
   if (accepted) {
     markers.push({ x: result.root, y: 0, role: "approximate-root", label: `Approximate root (${format(result.root)}, 0)`, description: result.stoppingReason });
   } else if (Number.isFinite(result.functionValue)) {
     markers.push({
       x: result.root, y: result.functionValue, role: "last-estimate",
-      label: !result.converged ? "Last estimate (not converged)" : result.residualQuality?.below_tolerance === false
-        ? "Last estimate (residual ≥ tolerance)" : "Last estimate (residual quality unavailable)",
+      label: !result.converged ? "Last estimate (not converged)" : assessment === false
+        ? "Last estimate (residual warning)" : "Last estimate (residual quality unavailable)",
       description: result.stoppingReason,
     });
   }

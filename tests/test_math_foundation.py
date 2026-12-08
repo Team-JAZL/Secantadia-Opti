@@ -96,7 +96,7 @@ class GuardTests(unittest.TestCase):
             self.assertIsNone(guard.record_update(previous, previous + 1, 1, 1e-6))
         with self.assertRaises(NumericalAbort) as caught:
             guard.before_update()
-        self.assertEqual(caught.exception.code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(caught.exception.code, StopCode.SAFETY_LIMIT)
         self.assertEqual(guard.completed_updates, 2)
         with self.assertRaises(NumericalAbort):
             guard.record_update(2, 3, 1, 1e-6)

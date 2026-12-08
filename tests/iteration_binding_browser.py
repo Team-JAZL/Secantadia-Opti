@@ -96,12 +96,12 @@ def assert_bound_result(browser, method):
       const agreement=summary[0].textContent===formatValue(r.root)&&summary[1].textContent===formatValue(r.functionValue)&&summary[2].textContent===String(r.iterations)&&
         (r.root===null||summary[0].title===String(r.root))&&document.querySelector('.result-summary__reason').textContent===r.stoppingReason;
       const status=document.querySelector('.result-summary__status').textContent===(r.converged?'Converged':'Did not converge');
-      const warning=document.querySelector('.result-summary__warning').hidden===(r.residualQuality.below_tolerance!==false);
+      const warning=document.querySelector('.result-summary__warning').hidden===!r.residualWarning;
       const markers=createCalculationMarkers({status:'success',source:'solver',result:r});
       const terminalKey=request.method==='secant'?'xi2':'xi1';
       const last=r.rows.at(-1),terminal=!last||(last[terminalKey]===r.root&&rows.at(-1).querySelector(`[data-column=${terminalKey}]`).textContent===summary[0].textContent);
       const root=markers.find(marker=>marker.role==='approximate-root'),estimate=markers.find(marker=>marker.role==='last-estimate');
-      const marker=r.converged&&r.residualQuality.below_tolerance===true ? root?.x===r.root&&root.y===0 : !root&&(r.root===null||estimate?.x===r.root&&estimate.y===r.functionValue);
+      const marker=r.converged&&r.residualQuality.satisfactory===true ? root?.x===r.root&&root.y===0 : !root&&(r.root===null||estimate?.x===r.root&&estimate.y===r.functionValue);
       const legend=[...document.querySelectorAll('.function-graph__legend li')].map(item=>item.textContent);
       const liveLegend=legend.some(text=>text.includes('Approximate root'))===Boolean(root);
       return {schema,cells,agreement,status,warning,terminal,marker,liveLegend,rawKeys,headers:headers.map(cell=>[cell.dataset.column,cell.textContent]),count:rows.length,iterations:r.iterations,stopCode:r.stopCode};

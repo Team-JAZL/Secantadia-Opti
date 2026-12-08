@@ -5,29 +5,11 @@ import math
 from .errors import ExpressionDomainError, ExpressionUnderflowError
 from .expression_ast import Binary, Call, Name, Node, Number, Unary, render_canonical, validate_ast
 from .expression_symbols import CONSTANTS, FUNCTIONS
+from .numerical_guards import finite_real_input, finite_real_result as _finite
 
 
 # Radians. Treat this absolute cosine band around tan poles as outside the domain.
 TAN_POLE_COSINE_TOLERANCE = 1e-12
-
-
-def finite_real_input(x: float) -> float:
-    """Reject coercible strings, bools, complex values and nonfinite/huge inputs."""
-    try:
-        value = float(x) if type(x) in (int, float) else math.nan
-    except OverflowError:
-        value = math.nan
-    if not math.isfinite(value):
-        raise ExpressionDomainError("x must be a finite real number.")
-    return value
-
-
-def _finite(value: float, *, reject_zero: bool = False) -> float:
-    if not math.isfinite(value):
-        raise ExpressionDomainError("The expression produced a nonfinite result; use a smaller input or expression.")
-    if reject_zero and value == 0:
-        raise ExpressionUnderflowError("A nonzero expression value underflowed to zero; an exact root cannot be established.")
-    return value
 
 
 def _evaluate(node: Node, x: float, *, reject_underflow: bool = False) -> float:

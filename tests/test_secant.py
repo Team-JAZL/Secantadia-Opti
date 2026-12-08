@@ -188,13 +188,14 @@ class SecantStoppingTests(unittest.TestCase):
 
     def test_small_step_reports_a_large_signed_residual_separately(self):
         result = secant_recurrence(
-            lambda x: 1e10 if x == 0 else -10, x0=0, x1=1e-10, tolerance=1e-6,
+            lambda x: 1e10 if x == 0 else -1e5, x0=0, x1=1e-10, tolerance=1e-6,
         )
         self.assertEqual(result.stop_code, StopCode.TOLERANCE)
         self.assertTrue(result.converged)
-        self.assertEqual(result.function_value, -10)
-        self.assertEqual(result.residual_quality.absolute_residual, 10)
+        self.assertEqual(result.function_value, -1e5)
+        self.assertEqual(result.residual_quality.absolute_residual, 1e5)
         self.assertFalse(result.residual_quality.below_tolerance)
+        self.assertFalse(result.residual_quality.satisfactory)
         self.assertIn("residual", result.reason)
 
     def test_stagnation_never_claims_step_convergence(self):
@@ -223,7 +224,7 @@ class SecantStoppingTests(unittest.TestCase):
         guard = SolveGuard(_test_update_ceiling=1)
         with patch("methods.secant.SolveGuard", return_value=guard):
             result = solve("x^3-2*x-5", 2, 3)
-        self.assertEqual(result.stop_code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(result.stop_code, StopCode.SAFETY_LIMIT)
         self.assertFalse(result.converged)
         self.assertEqual(result.updates, 1)
         self.assertEqual(guard.evaluations, 3)
@@ -231,7 +232,7 @@ class SecantStoppingTests(unittest.TestCase):
         self.assertEqual(result.terminal_step, result.trace[-1].error)
         with patch("app.math_engine.numerical_guards.FUNCTION_EVALUATION_CEILING", 2):
             result = solve("x^2-2")
-        self.assertEqual(result.stop_code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(result.stop_code, StopCode.SAFETY_LIMIT)
         self.assertEqual(result.updates, 0)
         self.assertEqual(result.approximation, 2)
         self.assertEqual(result.function_value, 2)
@@ -252,7 +253,7 @@ class SecantFailureTests(unittest.TestCase):
     def test_failed_next_candidate_preserves_partial_trace_and_residual(self):
         for exception, code in (
             (ExpressionDomainError("candidate left domain"), StopCode.DOMAIN_ERROR),
-            (ExpressionResourceError("evaluator budget exhausted"), StopCode.RESOURCE_EXHAUSTION),
+            (ExpressionResourceError("evaluator budget exhausted"), StopCode.SAFETY_LIMIT),
         ):
             evaluations = []
 

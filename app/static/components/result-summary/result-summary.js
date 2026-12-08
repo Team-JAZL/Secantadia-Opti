@@ -1,5 +1,6 @@
 import { icon } from "../../js/icons.js";
 import { formatValue } from "../../js/format-value.js";
+import { residualAssessment, residualWarningMessage } from "../../features/calculator/residual-diagnostics.js";
 
 export function createResultSummary() {
   const element = document.createElement("section");
@@ -42,9 +43,8 @@ export function createResultSummary() {
       }
       element.querySelector(".result-summary__reason").textContent = result.stoppingReason;
       const warning = element.querySelector(".result-summary__warning");
-      warning.hidden = !(result.residualWarning ?? (result.residualQuality?.below_tolerance === false));
-      warning.textContent = warning.hidden ? "" : "Residual warning: |f(root)| is at or above tolerance." +
-        (result.converged ? " A small step does not ensure a small residual." : "");
+      warning.hidden = !(result.residualWarning ?? (residualAssessment(result) === false));
+      warning.textContent = warning.hidden ? "" : residualWarningMessage(result);
     },
     destroy() { element.remove(); },
   };

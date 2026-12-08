@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from app.math_engine.errors import ExpressionDomainError
-from app.math_engine.numerical_guards import SAMPLING_POINT_CEILING
+from app.math_engine.numerical_guards import SAMPLING_POINT_CEILING, finite_real_input
 from app.services.expression_service import evaluate_expression, prepare_expression
 
 
@@ -46,11 +46,9 @@ def parse_sample_request(payload: object) -> SampleRequest:
     for key in VIEWPORT_FIELDS:
         raw = viewport[key]
         try:
-            value = float(raw) if type(raw) in (int, float) else float("nan")
-        except OverflowError:
-            value = float("nan")
-        if not isfinite(value):
-            raise SamplingRequestError("Viewport bounds must be finite numbers.")
+            value = finite_real_input(raw, label="Viewport bounds")
+        except ExpressionDomainError as error:
+            raise SamplingRequestError(error.reason) from error
         bounds.append(value)
     for lower, upper in (bounds[:2], bounds[2:]):
         if upper <= lower or not isfinite(upper - lower):

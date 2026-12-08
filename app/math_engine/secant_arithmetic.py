@@ -2,7 +2,7 @@
 from math import frexp, isfinite, ldexp
 
 from .contracts import StopCode
-from .numerical_guards import NumericalAbort, SECANT_DENOMINATOR_RELATIVE_FLOOR
+from .numerical_guards import NumericalAbort, secant_denominator
 
 
 def secant_candidate(x0: float, x1: float, f0: float, f1: float) -> float:
@@ -17,12 +17,7 @@ def secant_candidate(x0: float, x1: float, f0: float, f1: float) -> float:
     function_exponent = max(frexp(f0)[1], frexp(f1)[1])
     scaled0 = ldexp(f0, -function_exponent)
     scaled1 = ldexp(f1, -function_exponent)
-    denominator = scaled1 - scaled0
-    if abs(denominator) <= SECANT_DENOMINATOR_RELATIVE_FLOOR * max(abs(scaled0), abs(scaled1)):
-        raise NumericalAbort(
-            StopCode.ZERO_DENOMINATOR,
-            "The function values are equal or too close relative to their scale for a reliable secant denominator.",
-        )
+    denominator = secant_denominator(scaled0, scaled1)
 
     distance = x1 - x0
     if isfinite(distance):

@@ -171,7 +171,7 @@ class NewtonStoppingTests(unittest.TestCase):
         guard = SolveGuard(_test_update_ceiling=1)
         with patch("methods.newton_raphson.SolveGuard", return_value=guard):
             result = solve("x^2-2", 1, 1e-6)
-        self.assertEqual(result.stop_code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(result.stop_code, StopCode.SAFETY_LIMIT)
         self.assertFalse(result.converged)
         self.assertEqual(result.updates, 1)
         self.assertEqual(guard.evaluations, 3)
@@ -180,7 +180,7 @@ class NewtonStoppingTests(unittest.TestCase):
         self.assertEqual(result.terminal_step, 0.5)
         with patch("app.math_engine.numerical_guards.FUNCTION_EVALUATION_CEILING", 2):
             result = solve("x^2-2", 1)
-        self.assertEqual(result.stop_code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(result.stop_code, StopCode.SAFETY_LIMIT)
         self.assertEqual(result.updates, 0)
         self.assertEqual(result.approximation, 1)
         self.assertEqual(result.function_value, -1)
@@ -190,7 +190,7 @@ class NewtonFailureTests(unittest.TestCase):
     def test_failed_candidate_retains_partial_trace_and_last_valid_residual(self):
         for exception, code in (
             (ExpressionDomainError("candidate left domain"), StopCode.DOMAIN_ERROR),
-            (ExpressionResourceError("evaluator budget exhausted"), StopCode.RESOURCE_EXHAUSTION),
+            (ExpressionResourceError("evaluator budget exhausted"), StopCode.SAFETY_LIMIT),
         ):
             evaluations = []
 

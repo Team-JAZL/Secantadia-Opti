@@ -17,7 +17,7 @@ class StopCode(str, Enum):
     DOMAIN_ERROR = "domain_error"
     STAGNATION = "stagnation"
     CYCLE = "cycle"
-    RESOURCE_EXHAUSTION = "resource_exhaustion"
+    SAFETY_LIMIT = "safety_limit"
     INVALID_UPDATE = "invalid_update"
     ZERO_DENOMINATOR = "zero_denominator"
     ZERO_DERIVATIVE = "zero_derivative"
@@ -52,9 +52,16 @@ class NewtonStep:
 
 @dataclass(frozen=True)
 class ResidualQuality:
-    """Diagnostic only; a small residual does not decide step convergence."""
+    """Diagnostic only; neither residual comparison decides convergence.
+
+    below_tolerance retains the raw comparison for existing clients. The
+    scale-aware assessment uses the initial function magnitudes instead.
+    """
     absolute_residual: float | None
     below_tolerance: bool | None
+    reference_scale: float | None = None
+    relative_residual: float | None = None
+    satisfactory: bool | None = None
 
 
 @dataclass(frozen=True)

@@ -88,7 +88,12 @@ def validate_solver_response(data: dict, method: Method) -> None:
         raise ValueError("The residual diagnostic must be finite and nonnegative.")
     if quality["below_tolerance"] is not None and type(quality["below_tolerance"]) is not bool:
         raise ValueError("The residual assessment must be a boolean or unavailable.")
-    if type(data["residualWarning"]) is not bool or data["residualWarning"] != (quality["below_tolerance"] is False):
+    for key in ("reference_scale", "relative_residual"):
+        if quality[key] is not None and (not _finite_number(quality[key]) or quality[key] < 0):
+            raise ValueError("Residual scale diagnostics must be finite and nonnegative or unavailable.")
+    if quality["satisfactory"] is not None and type(quality["satisfactory"]) is not bool:
+        raise ValueError("The scale-aware residual assessment must be a boolean or unavailable.")
+    if type(data["residualWarning"]) is not bool or data["residualWarning"] != (quality["satisfactory"] is False):
         raise ValueError("The residual warning must agree with the residual assessment.")
 
 
@@ -101,7 +106,7 @@ def serialize_solver_result(result: SolverResult, *, method: Method, tolerance: 
         "stopCode": result.stop_code.value,
         "stoppingReason": result.reason,
         "absoluteStep": result.terminal_step,
-        "residualWarning": result.residual_quality.below_tolerance is False,
+        "residualWarning": result.residual_quality.satisfactory is False,
         "residualQuality": asdict(result.residual_quality),
         "columns": iteration_columns(method, tolerance),
         "rows": serialize_iteration_rows(result),

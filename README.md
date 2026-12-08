@@ -80,6 +80,7 @@ The math keyboard always edits the function expression, including when opened fr
 | `features/workspace/workspace-state.js` | Instance-local state: active panel, input values, method, parameters, graph bounds, keyboard, calculation status/results |
 | `features/calculator/method-config.js` | Method metadata, visible fields and defaults, reusing the prepared configuration file |
 | `features/calculator/calculation-presentation.js` | Bind results to method schemas using the submitted numeric tolerance; calculation-specific empty-table states |
+| `features/calculator/residual-diagnostics.js` | Bind server residual assessments to warning text and marker decisions |
 | `features/calculator/solve-request.js` | Validate and copy only supported public solver parameters before HTTP requests |
 | `features/calculator/parameter-validation.js` | Whole signed decimal/scientific text validation and positive finite tolerance |
 | `components/app-header/` | Branding and persistent panel/keyboard controls |
@@ -231,7 +232,7 @@ Calculation markers are derived exclusively from a committed solver snapshot:
 | Approximate root | Accepted estimate `(root, 0)` using the exact result x | Diamond, success token |
 | Last estimate | Last finite `(root, f(root))` after failure or suspicious residual | Cross, warning token and explanatory label |
 
-Initial values reuse checked solver evaluations. When an exact initial root short-circuits Secant before x₁ is visited, the remaining point is evaluated once with the same compiled expression for display. Undefined initial points have no marker. Exact initial roots need no iteration rows or derivative. An approximate-root marker requires convergence and a residual below tolerance; step convergence with a suspicious residual retains a last-estimate label. This presentation rule does not alter the solver's step-based convergence contract.
+Initial values reuse checked solver evaluations. When an exact initial root short-circuits Secant before x₁ is visited, the remaining point is evaluated once with the same compiled expression for display. Undefined initial points have no marker. Exact initial roots need no iteration rows or derivative. An approximate-root marker requires convergence and a satisfactory scale-aware residual assessment; step convergence with a suspicious residual retains a last-estimate label. This presentation rule does not alter the solver's step-based convergence contract.
 
 `workspace-plot.js` owns curve samples and optional sampling markers separately from calculation markers. It merges markers for rendering, so late sampling responses cannot erase a current calculation. Expression/method/guess/tolerance edits and Reset invalidate calculation markers. Solver-only parameter edits retain the valid curve and issue no sampling request. Both request paths use AbortController plus independent version guards; edits, repeated solves, reset and teardown reject late responses. The graph legend exposes labels and stopping explanations, and marker shapes distinguish roles independently of color. Colors resolve through `graph-theme.js` and centralized semantic tokens in all eight presets.
 
@@ -343,7 +344,7 @@ Inputs are validated before evaluation. `f(x0)` is evaluated first and returns i
 
 `SecantStep` retains exactly the existing eight columns and their order: `iteration`, `xi`, `xi1`, `fxi`, `fxi1`, `xi2`, `error`, `withinTolerance`. Indices begin at zero and count completed updates only. Candidate `f(x2)` remains internal. Values are unrounded. The final completed row is included even on exact zero, stagnation or cycle termination; its boolean always uses the strict step comparison, independently of the stopping reason. A step equal to tolerance is FALSE.
 
-Termination checks follow the reference order: exact evaluated zero, stagnation, strict tolerance, then cycle detection. The established shared stop codes are `exact_zero`, `tolerance`, `stagnation`, `cycle`, `invalid_input`, `zero_denominator`, `domain_error`, `invalid_update` and `resource_exhaustion`. The reference's safety-limit stop maps to the existing `resource_exhaustion` contract and always has `converged=False`. Only exact evaluated zero and strict step tolerance claim convergence. A suspicious residual is retained in `residual_quality` and called out in the tolerance-stop reason; residual magnitude is scale dependent and does not control termination.
+Termination checks follow the reference order: exact evaluated zero, stagnation, strict tolerance, then cycle detection. The shared stop codes include `exact_zero`, `tolerance`, `stagnation`, `cycle`, `invalid_input`, `zero_denominator`, `domain_error`, `invalid_update` and `safety_limit`. A safety abort always has `converged=False`. Only exact evaluated zero and strict step tolerance claim convergence. A suspicious residual is retained in `residual_quality` and called out in the tolerance-stop reason; its scale-aware diagnostic does not control termination.
 
 Denominator reliability is checked relative to the function-value scale with a fixed internal floor of eight machine epsilons. It is independent of the user's tolerance and accepts scaled functions such as `1e-20*(x^2-2)`. Power-of-two scaling avoids overflowing intermediate differences/products when the intercept is representable. The equivalent formula anchored at the smaller residual reduces cancellation. Unrepresentable candidates or absolute steps abort without adding a row.
 
@@ -383,9 +384,17 @@ The shared guard checks exact evaluated zero, stagnation, strict absolute step t
 
 There is no absolute derivative cutoff, finite-difference fallback, damping or backtracking. Scaled equations such as `1e-20*(x^2-2)` follow the ordinary Newton recurrence. Nonfinite quotients, candidates or steps abort with `invalid_update`. Like Secant, Newton uses `CompiledFunction.evaluate_for_solver()` so detectable literal or arithmetic underflow cannot become an exact-root success. Ordinary expression evaluation and sampling keep their existing behavior; custom float-only callables must signal their own underflow.
 
-The reference's `exact_root`, `tolerance_reached` and `safety_limit` outcomes map to the established shared codes `exact_zero`, `tolerance` and `resource_exhaustion`. The internal emergency ceiling preserves the completed trace and never claims convergence. It does not impose a 50-update default: `x^2` from `x0=1` at tolerance `1e-20` takes exactly 67 binary halvings, with final estimate and step both `2^-67` and a nonzero residual `2^-134`.
+The reference's `exact_root`, `tolerance_reached` and `safety_limit` outcomes use the shared codes `exact_zero`, `tolerance` and `safety_limit`. The internal emergency ceiling preserves the completed trace and never claims convergence. It does not impose a 50-update default: `x^2` from `x0=1` at tolerance `1e-20` takes exactly 67 binary halvings, with final estimate and step both `2^-67` and a nonzero residual `2^-134`.
 
 `tests/test_newton.py` covers compile-once service integration, lazy differentiation, distinct derivative failures and the public parameter boundary. `tests/test_newton_solver.py` covers independent recurrence and residual oracles, the square-root reference steps, the four-update cubic example, scale invariance, exact binary halving, strict tolerance boundaries, cached evaluations, partial traces, invalid inputs, nonfinite arithmetic, underflow, residual diagnostics and injected safety aborts. Existing derivative and table-schema suites cover symbolic rules and column compatibility. The phase 06 calculation service and HTTP adapter expose these results to the workspace.
+
+## Numerical reliability and abnormal termination
+
+Phase 09 consolidates finite checks, numerical aborts, safety ceilings and actionable stop messages in `app/math_engine/numerical_guards.py`. The public solver parameters remain initial guesses and positive finite absolute step tolerance. Safety aborts now return `safety_limit`; clients using the previous `resource_exhaustion` value should update their handling.
+
+Residual warnings use `|f(last)| / initial_function_scale < sqrt(machine epsilon)`, independently of step tolerance. The initial scale is `|f(x0)|` for Newton and the larger initial function magnitude for Secant. The API adds `reference_scale`, `relative_residual` and `satisfactory` to `residualQuality`; `residualWarning` and graph markers follow `satisfactory`. The legacy `below_tolerance` field remains a raw comparison. Newton on `x^2-2` from 1 with tolerance 1 converges by step after one update, with a residual warning; multiplying the equation by `1e-20` preserves that warning.
+
+Checked derivative evaluation distinguishes underflow from a genuine zero slope, and Newton rejects underflowed nonzero quotients before adding a row. [Numerical reliability documentation](docs/numerical-reliability.md) describes the diagnostic policy, limits, module boundaries, floating-point limitations and acceptance coverage.
 
 ## Checks
 
@@ -408,6 +417,7 @@ python tests/appearance_browser.py
 python tests/graph_browser.py
 python tests/iteration_binding_browser.py
 python tests/integration_browser.py
+python tests/numerical_reliability_browser.py
 ```
 
 The smoke suite uses an installed Chrome/Edge/Chromium through its debugging protocol. Set `BROWSER_BINARY` to the executable if auto-detection fails and `SECANTADIA_TEST_URL` for a different local server URL. In restricted test environments that cannot start Chromium's sandbox, `SECANTADIA_BROWSER_NO_SANDBOX=1` is an explicit test-only opt-in; the browser uses a temporary profile and loads the local app.

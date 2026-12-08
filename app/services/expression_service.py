@@ -10,9 +10,8 @@ from typing import Iterable
 from app.math_engine.derivative import compile_derivative
 from app.math_engine.derivative_evaluation import CompiledDerivative
 from app.math_engine.errors import ExpressionDomainError, ExpressionErrorCode, ExpressionResourceError
-from app.math_engine.expression_evaluation import finite_real_input
 from app.math_engine.expressions import CompiledExpression, compile_expression
-from app.math_engine.numerical_guards import SAMPLING_POINT_CEILING
+from app.math_engine.numerical_guards import SAMPLING_POINT_CEILING, finite_real_input
 
 
 @dataclass(frozen=True, slots=True)

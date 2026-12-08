@@ -7,8 +7,8 @@ from .errors import (
     NondifferentiableError, UnsupportedDerivativeError,
 )
 from .expression_ast import Binary, Call, Node, Unary, validate_ast
-from .expression_evaluation import CompiledFunction, _evaluate, finite_real_input
-from .numerical_guards import EXPRESSION_NODE_CEILING
+from .expression_evaluation import CompiledFunction, _evaluate
+from .numerical_guards import EXPRESSION_NODE_CEILING, finite_real_input
 
 
 RestrictionKind = Literal["abs_nonzero", "sqrt_positive", "power_positive"]
@@ -24,8 +24,8 @@ class DerivativeRestriction:
             raise UnsupportedDerivativeError("Unknown symbolic derivative restriction.")
         validate_ast(self.argument)
 
-    def check(self, x: float) -> None:
-        value = _evaluate(self.argument, x)
+    def check(self, x: float, *, reject_underflow: bool = False) -> None:
+        value = _evaluate(self.argument, x, reject_underflow=reject_underflow)
         if self.kind == "abs_nonzero" and value == 0:
             raise NondifferentiableError(
                 "abs has a zero argument; differentiability is not established by the supported symbolic proofs."
@@ -89,13 +89,22 @@ class CompiledDerivative:
         return self.formula.ast
 
     def __call__(self, x: float, /) -> float:
+        return self._evaluate_at(x, reject_underflow=False)
+
+    def evaluate_for_solver(self, x: float, /) -> float:
+        """Distinguish an underflowed derivative from a genuine zero slope."""
+        return self._evaluate_at(x, reject_underflow=True)
+
+    def _evaluate_at(self, x: float, *, reject_underflow: bool) -> float:
         value = finite_real_input(x)
         # Deliberately outside the derivative exception translation: an invalid
         # original function remains an expression-domain error, even if f'=0.
-        self.original(value)
+        original = self.original.evaluate_for_solver if reject_underflow else self.original
+        formula = self.formula.evaluate_for_solver if reject_underflow else self.formula
+        original(value)
         try:
             for restriction in self.restrictions:
-                restriction.check(value)
-            return self.formula(value)
+                restriction.check(value, reject_underflow=reject_underflow)
+            return formula(value)
         except ExpressionDomainError as error:
             raise DerivativeDomainError(f"The symbolic derivative is outside its finite real domain: {error.reason}") from error

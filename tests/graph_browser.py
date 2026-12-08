@@ -43,7 +43,7 @@ def check_real_graph(browser):
         expression('sqrt(x)');parameter('x0','0');await calculate();
         const exact=labels().length===2&&labels()[0].includes('(0, 0)')&&document.querySelectorAll('.iteration-table tbody tr').length===0;
         expression('exp(100*x)');parameter('tolerance','0.1');await calculate();
-        const suspicious=labels().some(label=>label.includes('residual ≥ tolerance'))&&!labels().some(label=>label.includes('Approximate root'));
+        const suspicious=labels().some(label=>label.includes('residual warning'))&&!labels().some(label=>label.includes('Approximate root'));
         expression('x^2+1');parameter('tolerance','0.000001');select.value='secant';select.dispatchEvent(new Event('change'));parameter('x0','-1');parameter('x1','1');await calculate();
         const failed=labels().length===3&&labels().some(label=>label.includes('not converged'))&&!labels().some(label=>label.includes('Approximate root'));
         expression('ln(x)');select.value='newton';select.dispatchEvent(new Event('change'));parameter('x0','-1');await calculate();

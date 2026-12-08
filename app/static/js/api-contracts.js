@@ -1,4 +1,5 @@
 import { METHODS } from "../features/calculator/method-config.js";
+import { residualAssessment } from "../features/calculator/residual-diagnostics.js";
 
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const finitePoint = point => object(point) && Number.isFinite(point.x) && Number.isFinite(point.y);
@@ -27,7 +28,13 @@ function hasValidDiagnostics(data, method) {
   }
   const quality = data.residualQuality;
   if (quality !== undefined && (!object(quality) || !nullableNumber(quality.absolute_residual) || quality.absolute_residual < 0 || (quality.below_tolerance !== null && typeof quality.below_tolerance !== "boolean"))) return false;
-  if (quality !== undefined && data.residualWarning !== undefined && data.residualWarning !== (quality.below_tolerance === false)) return false;
+  if (quality !== undefined) {
+    for (const key of ["reference_scale", "relative_residual"]) {
+      if (quality[key] !== undefined && (!nullableNumber(quality[key]) || quality[key] < 0)) return false;
+    }
+    if (quality.satisfactory !== undefined && quality.satisfactory !== null && typeof quality.satisfactory !== "boolean") return false;
+    if (data.residualWarning !== undefined && data.residualWarning !== (residualAssessment(data) === false)) return false;
+  }
   return true;
 }
 

@@ -101,13 +101,13 @@ class NewtonIntegrationTests(unittest.TestCase):
     def test_resource_stops_do_not_count_attempted_updates(self):
         with patch("methods.newton_raphson.SolveGuard", return_value=SolveGuard(_test_update_ceiling=1)):
             result = solve("x^2-2", 2)
-        self.assertEqual(result.stop_code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(result.stop_code, StopCode.SAFETY_LIMIT)
         self.assertEqual(result.updates, 1)
         self.assertEqual(result.approximation, 1.5)
         # tan(0)=0 at every nesting level, so f is valid and nonzero, but
         # compiling the expanded symbolic derivative exceeds its work policy.
         result = solve("tan(" * 24 + "x" + ")" * 24 + "+1", 0)
-        self.assertEqual(result.stop_code, StopCode.RESOURCE_EXHAUSTION)
+        self.assertEqual(result.stop_code, StopCode.SAFETY_LIMIT)
         self.assertEqual(result.updates, 0)
         self.assertFalse(result.converged)
 

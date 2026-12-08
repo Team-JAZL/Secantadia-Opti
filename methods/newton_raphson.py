@@ -2,23 +2,17 @@
 from math import isfinite
 
 from app.math_engine.contracts import NewtonStep, ResidualQuality, SolverResult, StopCode
+from app.math_engine.derivative_evaluation import CompiledDerivative
 from app.math_engine.errors import (
     DerivativeDomainError, ExpressionDomainError, ExpressionResourceError,
     ExpressionUnderflowError, NondifferentiableError, UnsupportedDerivativeError,
 )
-from app.math_engine.expression_evaluation import CompiledFunction, finite_real_input
+from app.math_engine.expression_evaluation import CompiledFunction
 from app.math_engine.expressions import RealFunction
 from app.math_engine.numerical_guards import (
-    NumericalAbort, SolveGuard, residual_quality, validate_tolerance,
+    NumericalAbort, SolveGuard, finite_real_input, require_nonzero_derivative,
+    residual_quality, stopping_reason, validate_tolerance,
 )
-
-
-_STOP_REASONS = {
-    StopCode.EXACT_ZERO: "The function evaluated to exactly zero in floating-point arithmetic; this is not proof of a mathematical root.",
-    StopCode.TOLERANCE: "The absolute step is strictly below tolerance.",
-    StopCode.STAGNATION: "The approximation stopped changing while the function remained nonzero.",
-    StopCode.CYCLE: "The approximations entered a repeated cycle.",
-}
 
 
 def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float, tolerance: float) -> SolverResult:
@@ -39,12 +33,13 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
     guard = SolveGuard()
     trace: list[NewtonStep] = []
     current, value = None, None
+    reference_scale = None
     evaluator = function.evaluate_for_solver if isinstance(function, CompiledFunction) else function
+    derivative_evaluator = derivative.evaluate_for_solver if isinstance(derivative, CompiledDerivative) else derivative
 
-    def finish(code: StopCode, reason: str) -> SolverResult:
-        quality = residual_quality(value, tolerance)
-        if code == StopCode.TOLERANCE and quality.below_tolerance is False:
-            reason += " The residual remains at or above tolerance; the small step may be misleading."
+    def finish(code: StopCode, reason: str | None = None) -> SolverResult:
+        quality = residual_quality(value, tolerance, reference_scale=reference_scale)
+        reason = stopping_reason(code, reason, quality=quality)
         return SolverResult(
             current, value, guard.completed_updates,
             code in (StopCode.EXACT_ZERO, StopCode.TOLERANCE), code, reason,
@@ -55,14 +50,14 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
     def evaluate(x: float) -> float:
         guard.before_evaluation()
         try:
-            return finite_real_input(evaluator(x))
+            return finite_real_input(evaluator(x), label="Function value")
         except (OverflowError, ZeroDivisionError) as error:
             raise NumericalAbort(StopCode.INVALID_UPDATE, "Function evaluation failed finite real arithmetic.") from error
 
     def evaluate_derivative(x: float) -> float:
         guard.before_evaluation()
         try:
-            return finite_real_input(derivative(x))
+            return finite_real_input(derivative_evaluator(x), label="Derivative value")
         except ExpressionDomainError as error:
             raise DerivativeDomainError(f"The symbolic derivative is outside its finite real domain: {error.reason}") from error
         except (OverflowError, ZeroDivisionError) as error:
@@ -70,16 +65,18 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
 
     try:
         current, value = initial, evaluate(initial)
+        reference_scale = abs(value)
         if value == 0:
-            return finish(StopCode.EXACT_ZERO, _STOP_REASONS[StopCode.EXACT_ZERO])
+            return finish(StopCode.EXACT_ZERO)
         while True:
             guard.before_update()
             slope = evaluate_derivative(current)
-            if slope == 0:
-                return finish(StopCode.ZERO_DERIVATIVE, "The symbolic derivative evaluated to zero at the current estimate.")
+            require_nonzero_derivative(slope)
             quotient = value / slope
             if not isfinite(quotient):
                 return finish(StopCode.INVALID_UPDATE, "The Newton quotient is nonfinite.")
+            if quotient == 0:
+                return finish(StopCode.INVALID_UPDATE, "The nonzero Newton quotient underflowed to zero.")
             candidate = current - quotient
             if not isfinite(candidate):
                 return finish(StopCode.INVALID_UPDATE, "The Newton update did not produce a finite real estimate.")
@@ -94,7 +91,7 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
             ))
             current, value = candidate, candidate_value
             if code is not None:
-                return finish(code, _STOP_REASONS[code])
+                return finish(code)
     except NondifferentiableError as error:
         return finish(StopCode.NONDIFFERENTIABLE, error.reason)
     except UnsupportedDerivativeError as error:
@@ -106,6 +103,6 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
     except ExpressionDomainError as error:
         return finish(StopCode.DOMAIN_ERROR, error.reason)
     except ExpressionResourceError as error:
-        return finish(StopCode.RESOURCE_EXHAUSTION, error.reason)
+        return finish(StopCode.SAFETY_LIMIT, error.reason)
     except NumericalAbort as error:
         return finish(error.code, error.reason)

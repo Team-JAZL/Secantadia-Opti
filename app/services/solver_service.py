@@ -1,10 +1,9 @@
 """Public input boundary and compile-once root-finding orchestration."""
 from dataclasses import dataclass
-from math import isfinite
 
 from app.math_engine.contracts import Method, SolverResult, StopCode
 from app.math_engine.errors import ExpressionDomainError
-from app.math_engine.numerical_guards import EXPRESSION_LENGTH_CEILING
+from app.math_engine.numerical_guards import EXPRESSION_LENGTH_CEILING, finite_real_input
 from app.services.expression_service import prepare_derivative, prepare_expression
 from app.services.solver_serialization import serialize_iteration_rows  # Public compatibility import.
 from methods.newton_raphson import solve_newton as newton_recurrence
@@ -33,11 +32,9 @@ class SolveRequest:
 def _number(parameters: dict, field: str) -> float:
     raw = parameters.get(field)
     try:
-        value = float(raw) if type(raw) in (int, float) else float("nan")
-    except OverflowError:
-        value = float("nan")
-    if not isfinite(value):
-        raise SolverRequestError(f"{field} must be a finite number.", field=field)
+        value = finite_real_input(raw, label=field)
+    except ExpressionDomainError as error:
+        raise SolverRequestError(error.reason, field=field) from error
     if field == "tolerance" and value <= 0:
         raise SolverRequestError("Tolerance must be greater than zero.", field=field)
     return value
@@ -97,7 +94,7 @@ def _solve_prepared(request, expression, function=None):
         nonlocal derivative
         if derivative is None:
             derivative = prepare_derivative(expression)
-        return derivative(x)
+        return derivative.evaluate_for_solver(x)
 
     return newton_recurrence(function, evaluate_derivative, x0=request.x0, tolerance=request.tolerance)
 

@@ -31,7 +31,10 @@ class CalculationApiTests(unittest.TestCase):
                                       side_effect=CompiledFunction.evaluate_for_solver) as evaluator:
                         result = self.calculate(method=method)
                 compiler.assert_called_once_with("x^2-2")
-                self.assertEqual(evaluator.call_count, result["iterations"] + (2 if method == "secant" else 1))
+                # Newton's checked derivative also checks its original domain
+                # and formula through the same finite/underflow evaluator.
+                expected = result["iterations"] + 2 if method == "secant" else 3 * result["iterations"] + 1
+                self.assertEqual(evaluator.call_count, expected)
                 self.assertEqual(result["initialPoints"], [{"role": "x0", "x": 1, "y": -1}] +
                                  ([{"role": "x1", "x": 2, "y": 2}] if method == "secant" else []))
                 self.assertAlmostEqual(result["root"], math.sqrt(2), places=14)
