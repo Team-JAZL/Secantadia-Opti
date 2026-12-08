@@ -1,11 +1,12 @@
 """Public input boundary and compile-once root-finding orchestration."""
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from math import isfinite
 
-from app.math_engine.contracts import Method, SolverResult
+from app.math_engine.contracts import Method, SolverResult, StopCode
 from app.math_engine.errors import ExpressionDomainError
 from app.math_engine.numerical_guards import EXPRESSION_LENGTH_CEILING
 from app.services.expression_service import prepare_derivative, prepare_expression
+from app.services.solver_serialization import serialize_iteration_rows  # Public compatibility import.
 from methods.newton_raphson import solve_newton as newton_recurrence
 from methods.secant import solve_secant as secant_recurrence
 
@@ -27,16 +28,6 @@ class SolveRequest:
     x0: float
     tolerance: float
     x1: float | None = None
-
-
-def serialize_iteration_rows(result: SolverResult) -> list[dict]:
-    """Bind completed records to the existing table keys without recomputation.
-
-    The typed steps already use the presentation keys. Preserve their raw
-    precision and any internal fields; visible columns are selected by the
-    frontend's method-config.js rather than inferred from these dictionaries.
-    """
-    return [asdict(step) for step in result.trace]
 
 
 def _number(parameters: dict, field: str) -> float:
@@ -139,6 +130,8 @@ def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list
         return value
 
     result = _solve_prepared(request, expression, evaluate)
+    if request.method == "secant" and request.x0 == request.x1 and result.stop_code != StopCode.EXACT_ZERO:
+        raise SolverRequestError("Distinct initial guesses are required unless an initial guess evaluates to zero.", field="x1")
     for x in initial.values():
         if x not in attempted:
             try:

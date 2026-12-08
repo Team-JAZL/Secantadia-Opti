@@ -1,11 +1,47 @@
 """Consistent JSON translation for validated service failures."""
-from flask import jsonify
+from flask import jsonify, request
+from werkzeug.exceptions import BadRequest, HTTPException
+
+
+class ApiRequestError(ValueError):
+    code = "invalid_json"
+    status_code = 400
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def read_json_body():
+    """Do not silently treat malformed JSON or the wrong media type as null."""
+    if not request.is_json:
+        raise ApiRequestError("Send a JSON request with Content-Type: application/json.")
+    try:
+        return request.get_json()
+    except (BadRequest, ValueError, RecursionError) as error:
+        raise ApiRequestError("The request body must contain valid JSON with finite numbers.") from error
 
 
 def invalid_request(error):
-    body = {"error": error.reason, "code": error.code}
+    code = getattr(error.code, "value", error.code)
+    body = {"error": error.reason, "code": code}
+    if code.startswith("expression_"):
+        body["field"] = "expression"
     for key in ("field", "position"):
         value = getattr(error, key, None)
         if value is not None:
             body[key] = value
-    return jsonify(body), 400
+    return jsonify(body), getattr(error, "status_code", 400)
+
+
+def register_api_error_handlers(app):
+    @app.errorhandler(HTTPException)
+    def api_http_error(error):
+        if not request.path.startswith("/api/"):
+            return error
+        code = "request_too_large" if error.code == 413 else error.name.lower().replace(" ", "_")
+        message = "The request body exceeds the size limit." if error.code == 413 else error.description
+        response = error.get_response()
+        response.data = app.json.dumps({"error": message, "code": code})
+        response.content_type = "application/json"
+        return response

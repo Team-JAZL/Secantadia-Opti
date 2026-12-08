@@ -1,3 +1,5 @@
+import { ApiRequestError } from "../../js/api.js";
+
 // Sampling owns curve data; calculation markers have an independent lifetime.
 export function createWorkspacePlot({ api, graph, editor }) {
   let request;
@@ -38,14 +40,15 @@ export function createWorkspacePlot({ api, graph, editor }) {
           renderMarkers();
           const hasVisibleSamples = data.series.some(item => item.points.some(point => point && point.x >= viewport.xMin && point.x <= viewport.xMax));
           graph.setStatus(hasVisibleSamples ? "" : "No plottable samples in this view");
-          editor.setError("");
+          editor.setError("", "sampling");
         } catch (error) {
           if (destroyed || currentVersion !== version || error.name === "AbortError") return;
           graph.setSeries([]);
           samplingMarkers = [];
           renderMarkers();
           graph.setStatus(error.message || "Function plotting failed");
-          editor.setError(error.message || "Could not plot this expression.");
+          const expressionError = error instanceof ApiRequestError && (error.field === "expression" || error.code?.startsWith("expression_"));
+          editor.setError(expressionError ? error.message : "", "sampling");
         }
       }, 250);
     },

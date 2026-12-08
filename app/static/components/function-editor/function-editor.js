@@ -13,6 +13,9 @@ export function createFunctionEditor({ value = "", onChange, onFocus } = {}) {
     <p class="function-editor__syntax">Also supports <code>cos(x)</code>, <code>e^x</code>, <code>exp(x)</code>, <code>sqrt(x)</code> and <code>ln(x)</code> when connected to a mathematical parser.</p>`;
   const input = element.querySelector("textarea");
   const error = element.querySelector(".function-editor__error");
+  const errors = new Map();
+  const syntax = element.querySelector(".function-editor__syntax");
+  const disconnectedSyntax = syntax.textContent;
   const examples = element.querySelector(".function-editor__examples");
   input.value = value;
   let selection = { start: value.length, end: value.length };
@@ -55,6 +58,9 @@ export function createFunctionEditor({ value = "", onChange, onFocus } = {}) {
   return {
     element,
     getValue: () => input.value,
+    setConnected(connected) {
+      syntax.textContent = connected ? "Supports cos(x), e^x, exp(x), sqrt(x), ln(x), log(x), abs(x), implicit multiplication and scientific notation." : disconnectedSyntax;
+    },
     setValue,
     insertText,
     focus: restoreSelection,
@@ -70,10 +76,14 @@ export function createFunctionEditor({ value = "", onChange, onFocus } = {}) {
       selection = { start: position, end: position };
       restoreSelection();
     },
-    setError(message = "") {
-      error.textContent = message;
-      error.hidden = !message;
-      input.setAttribute("aria-invalid", String(Boolean(message)));
+    setError(message = "", source = "default") {
+      if (!message && source === "default") errors.clear();
+      else if (message) errors.set(source, message);
+      else errors.delete(source);
+      const visible = errors.get("solver") || errors.get("default") || errors.get("sampling") || "";
+      error.textContent = visible;
+      error.hidden = !visible;
+      input.setAttribute("aria-invalid", String(Boolean(visible)));
     },
     destroy() { events.abort(); element.remove(); },
   };

@@ -1,5 +1,6 @@
 import { METHODS, PARAMETER_FIELDS, DEFAULT_METHOD, DEFAULT_PARAMETERS } from "../../features/calculator/method-config.js";
 import { icon } from "../../js/icons.js";
+import { validateParameters } from "../../features/calculator/parameter-validation.js";
 
 export function createSolverControls({ onMethodChange, onParameterChange, onCalculate, onReset, onLoadSample } = {}) {
   const events = new AbortController();
@@ -41,6 +42,12 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
   }
   select.addEventListener("change", () => onMethodChange?.(select.value), { signal: events.signal });
   element.addEventListener("submit", event => { event.preventDefault(); onCalculate?.(); }, { signal: events.signal });
+  element.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    const inputs = [...fields.values()].map(field => field.input).filter(input => !input.disabled);
+    (inputs[inputs.indexOf(event.target) + 1] || calculate).focus();
+  }, { signal: events.signal });
   element.querySelector(".solver-controls__reset").addEventListener("click", () => onReset?.(), { signal: events.signal });
   element.querySelector(".solver-controls__sample-button").addEventListener("click", () => onLoadSample?.(), { signal: events.signal });
 
@@ -68,18 +75,7 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
         input.setAttribute("aria-invalid", String(Boolean(errors[key])));
       }
     },
-    validate(method, parameters) {
-      const errors = {};
-      const values = {};
-      for (const key of METHODS[method].fields) {
-        const raw = parameters[key].trim();
-        const number = Number(raw);
-        if (!raw || !Number.isFinite(number)) errors[key] = "Enter a finite number.";
-        else if (key === "tolerance" && number <= 0) errors[key] = "Tolerance must be greater than zero.";
-        else values[key] = number;
-      }
-      return { errors, values, valid: Object.keys(errors).length === 0 };
-    },
+    validate: validateParameters,
     focusFirstError() { [...fields.values()].find(({ error }) => !error.hidden)?.input.focus(); },
     destroy() { events.abort(); element.remove(); },
   };

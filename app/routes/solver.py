@@ -1,8 +1,8 @@
 """Thin HTTP adapter for a single committed calculation and its initial points."""
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 from app.math_engine.errors import ExpressionError
-from app.routes.json_errors import invalid_request
+from app.routes.json_errors import ApiRequestError, invalid_request, read_json_body
 from app.services.calculation_service import calculate
 from app.services.solver_service import SolverRequestError
 
@@ -13,6 +13,6 @@ solver = Blueprint("solver", __name__)
 @solver.post("/api/solve")
 def solve():
     try:
-        return jsonify(calculate(request.get_json(silent=True)))
-    except (SolverRequestError, ExpressionError) as error:
+        return jsonify(calculate(read_json_body()))
+    except (ApiRequestError, SolverRequestError, ExpressionError) as error:
         return invalid_request(error)

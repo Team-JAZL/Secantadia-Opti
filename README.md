@@ -32,13 +32,14 @@ The 66px header, 72px navigation rail, resizable 320px input panel, coordinate p
 
 Function, Solver and Iterations panels retain their component instances and input values. Method switching preserves the hidden second Secant guess. Reset clears the expression, restores Secant and its default parameters, and clears results; it preserves navigation and graph view. Editing an expression or parameter clears previous results. Graph bounds are independent of initial guesses. Drag the graph to pan, scroll to zoom, or use its buttons. With the graph focused, arrow keys pan, `+`/`-` zoom and `0` resets the view.
 
-The math keyboard always edits the function expression, including when opened from another panel. It restores the Function panel before inserting, replaces selected text, and preserves the caret. Its return key opens Solver; only Calculate runs the solver. Examples and physical typing use the same input event path. Nonempty expressions are never presented as mathematically validated.
+The math keyboard always edits the function expression, including when opened from another panel. It restores the Function panel before inserting, replaces selected text, and preserves the caret. Its return key opens Solver; Enter in a numeric field moves to the next field or focuses Calculate. Only activating Calculate runs the solver. Examples and physical typing use the same input event path. Nonempty expressions are never presented as mathematically validated.
 
 ## Responsibilities
 
 | Module | Responsibility |
 | --- | --- |
 | `app/__init__.py` | Flask factory, home route and API blueprint registration |
+| `app/json_provider.py` | Reject nonstandard JSON constants and prevent NaN/Infinity serialization |
 | `app/math_engine/expressions.py` | Public compiler entry point and shared callable/parser protocols |
 | `app/math_engine/expression_normalization.py` | Supported notation conversions and original source positions |
 | `app/math_engine/expression_tokens.py` | Full-coverage lexer and implicit multiplication by token adjacency |
@@ -54,16 +55,18 @@ The math keyboard always edits the function expression, including when opened fr
 | `app/math_engine/errors.py` | Structured expression, syntax, domain and workload errors |
 | `app/math_engine/numerical_guards.py` | Internal workload policy, strict step checks and residual diagnostics |
 | `app/math_engine/secant_arithmetic.py` | Scale-aware denominator checks and stable secant intercept arithmetic |
-| `app/services/solver_service.py` | Method-specific request validation, compile-once solves, lazy Newton derivative preparation and raw table-row serialization |
+| `app/services/solver_service.py` | Method-specific request validation, compile-once solves, lazy Newton derivative preparation and evaluated initial points |
+| `app/services/solver_serialization.py` | Shared finite response validation, method columns, unrounded rows and terminal/residual diagnostics |
 | `app/services/expression_service.py` | Expression/derivative preparation, evaluation and bounded point sampling |
 | `app/services/sampling_service.py` | Validated viewport sampling, bounded midpoint refinement and discontinuity gaps |
-| `app/services/calculation_service.py` | Unrounded calculation snapshots, recorded initial points and trace serialization |
+| `app/services/calculation_service.py` | Orchestrate validation, one solve and shared snapshot serialization |
 | `app/routes/` | Thin sampling/solver HTTP adapters and shared JSON error translation |
 | `methods/newton_raphson.py` | Guarded pure recurrence over prepared function/derivative callables |
 | `methods/secant.py` | Guarded pure Secant recurrence with cached function values and completed-update traces |
 | `templates/index.html` | Metadata, Flask static URLs, application mount and module entry |
 | `static/js/main.js` | Mount and page lifecycle cleanup |
-| `static/js/api.js` | Optional solver/sampling HTTP adapters, response checks and explicit unavailable errors |
+| `static/js/api.js` | Optional solver/sampling HTTP adapters, structured request errors and explicit unavailable errors |
+| `static/js/api-contracts.js` | Finite JSON, nullable estimates, method trace and sampling response checks |
 | `static/js/format-value.js` | Shared nine-decimal/scientific display formatting, booleans and absent values |
 | `static/js/icons.js` | Shared static SVG icons, no remote icon dependency |
 | `static/appearance/appearance-config.js` | Supported values, labels, versioned schema, defaults and shared validation |
@@ -78,6 +81,7 @@ The math keyboard always edits the function expression, including when opened fr
 | `features/calculator/method-config.js` | Method metadata, visible fields and defaults, reusing the prepared configuration file |
 | `features/calculator/calculation-presentation.js` | Bind results to method schemas using the submitted numeric tolerance; calculation-specific empty-table states |
 | `features/calculator/solve-request.js` | Validate and copy only supported public solver parameters before HTTP requests |
+| `features/calculator/parameter-validation.js` | Whole signed decimal/scientific text validation and positive finite tolerance |
 | `components/app-header/` | Branding and persistent panel/keyboard controls |
 | `components/navigation-rail/` | Panel destinations and active state |
 | `components/function-editor/` | Raw expression text, selection, insertion, examples and inline errors |
@@ -110,7 +114,7 @@ Numbers display up to nine decimal places, with scientific notation for very sma
 
 ## Iteration table and result binding
 
-Phase 07 binds one calculation snapshot to the table, summary and graph markers. `solver_service.serialize_iteration_rows()` preserves every completed raw record, including terminal and partial failure rows. Internal record fields remain available without becoming visible columns. `method-config.js` remains the presentation schema; `calculation-presentation.js` fills in those columns when the adapter does not supply a generic schema. Live tolerance headings use the numeric tolerance submitted to the solver, so an input such as `0.00000100` displays `0.000001`. No UI component recalculates the recurrence, tolerance boolean or residual quality.
+Phase 07 binds one calculation snapshot to the table, summary and graph markers. `solver_serialization.serialize_iteration_rows()` preserves every completed raw record, including terminal and partial failure rows; the original import from `solver_service` remains available. The API supplies matching method columns. `method-config.js` remains the frontend presentation schema; `calculation-presentation.js` fills in those columns when an injected adapter omits its schema. Live tolerance headings use the numeric tolerance submitted to the solver, so an input such as `0.00000100` displays `0.000001`. No UI component recalculates the recurrence, tolerance boolean or residual quality.
 
 Exact initial roots show **No updates required**, zero iterations and no dummy row. Failures before any completed update show **No completed updates** with the solver's reason. Loading, invalid, stale and unavailable states have their own table messages. Every update remains available, including runs beyond 50; rows are assembled off-document and inserted together. The table fits the available panel height so its final row stays visible without a second vertical panel scroll. The focusable scroll region supports keyboard navigation to the final row and horizontal scrolling on mobile.
 
@@ -165,7 +169,7 @@ editor.setError("A message from the mathematical parser");
 // Later: anotherContainer.append(editor.element), or editor.destroy().
 ```
 
-Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base styles. Its interface includes `getValue()`, `setValue(value)`, `insertText(text)`, `setError(message)`, `focus()`, `backspace()`, `moveCursor(direction)` and `destroy()`. `setValue` synchronizes state without emitting an event; insertion emits the normal input event. The raw expression is stored separately from labels and examples; no expression evaluation or formatted preview is performed.
+Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base styles. Its interface includes `getValue()`, `setValue(value)`, `insertText(text)`, `setConnected(connected)`, `setError(message, source?)`, `focus()`, `backspace()`, `moveCursor(direction)` and `destroy()`. Error sources keep sampling from clearing a solver error; `setError("")` clears all sources. `setValue` synchronizes state without emitting an event; insertion emits the normal input event. The raw expression is stored separately from labels and examples; no expression evaluation or formatted preview is performed.
 
 ## Add another panel
 
@@ -174,19 +178,23 @@ Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base st
 3. Add a `data-panel` section and a title in `workspace.js`, mount the component once, and include its cleanup.
 4. Pass callbacks through the controller. Store shared data in `workspace-state.js`, subscribe/render through the controller, and continue using `activePanel` to hide/show panel sections. Keep region placement in `workspace.css`.
 
-## Backend integration
+## Flask APIs and workspace integration
 
 **Connected:** Flask serves the page, static assets, `POST /api/sample` and `POST /api/solve`. The application entry point explicitly configures both API URLs; standalone workspaces can inject another adapter or keep capabilities disconnected.
 
 **Implemented in Python:** The `app/math_engine/` package provides a restricted expression compiler, real evaluator and symbolic derivative compiler, exposed through `app/services/expression_service.py`. The solver service prepares the expression once per solve and calls the pure recurrence in `methods/secant.py` or `methods/newton_raphson.py`. Only Newton prepares a derivative, lazily once per solve. Thin HTTP routes delegate to the sampling/calculation services and translate invalid requests or expressions into structured JSON errors with HTTP 400. See the grammar and usage below.
 
+Both endpoints require JSON and cap request bodies at 16 KiB. Malformed JSON, nonstandard NaN/Infinity constants, invalid fields and invalid expressions return HTTP 400 with `{ "error": "message", "code": "...", "field": "...", "position": 0 }`; field and position are included when available. Oversized bodies return JSON with HTTP 413. Expression length, token count, tree size and depth remain bounded by the shared compiler policy. Finite output validation and the JSON provider prevent nonfinite numbers from reaching the browser. Algorithmic nonconvergence returns HTTP 200 with its completed trace and stopping reason.
+
 **Shared contracts:** Differentiation and solver protocols, structured expression/derivative errors, typed unrounded method traces, a shared result contract and bounded safeguards. The result holds the last finite approximation and signed function value (both nullable), completed update count, convergence flag, machine-readable stop code, reason, trace, nullable terminal absolute step and a residual-quality diagnostic. Trace keys match the existing method tables exactly.
 
 Tolerance is the only user-configurable stopping criterion. Secant shows `x0`, `x1` and tolerance; Newton shows `x0` and tolerance. Defaults remain Secant, `x0 = 2`, `x1 = 3`, tolerance `0.000001`. Hidden `x1` survives method changes and Newton sample loading. Both client request validation and `parse_solve_request()` accept only the method's guesses and a positive finite tolerance, alongside expression/method metadata. Unknown or legacy workload fields are rejected, including fields supplied outside `parameters`. The solver route translates `SolverRequestError` into a JSON HTTP 400.
 
+Numeric controls accept complete signed decimal/scientific strings, including `.5`, `2.` and `-2e+3`, with optional surrounding whitespace. Hexadecimal/binary/octal notation, blanks, trailing text and nonfinite conversions are rejected. API parameters must be JSON numbers, excluding booleans and strings. Equal Secant guesses produce an `x1` field error unless they evaluate to an exact initial root; that shortcut still returns zero updates.
+
 `numerical_guards.py` centralizes the internal emergency ceiling of 10,000 completed updates, the function-evaluation budget, bounded cycle history and expression/sampling size caps. These are protective aborts, never user settings or normal convergence criteria. `SolveGuard` supports a smaller private ceiling for isolated tests only; request validation cannot inject it. Expression and derivative compilation enforce tree limits; both solvers charge callable evaluations and completed updates. Strict absolute step `error < tolerance` and exact evaluated zero are the only successful stop codes; stagnation, cycles, domain failures, invalid updates and resource exhaustion cannot claim convergence. A small residual is diagnostic only.
 
-The calculation response includes nullable `root`/`functionValue`, `iterations`, `converged`, `stopCode`, `stoppingReason`, `residualQuality`, unrounded `rows` and backend-evaluated `initialPoints`. Null estimates remain unavailable, rather than becoming zero. The controller attaches the committed expression/method/parameter snapshot and uses existing frontend column definitions; injected adapters can still supply their own `columns`.
+The shared calculation serializer supplies nullable `root`/`functionValue`, `iterations`, `converged`, `stopCode`, `stoppingReason`, nullable `absoluteStep`, boolean `residualWarning`, `residualQuality`, `columns`, unrounded `rows` and backend-evaluated `initialPoints`. Null estimates remain unavailable, rather than becoming zero. Server and browser checks enforce `iterations === rows.length`, complete finite method rows and agreement between the final row, root estimate and absolute step. Converged calculations always have evaluated finite estimates. The controller attaches the committed expression/method/parameter snapshot; injected adapters can still supply their own table schemas.
 
 The adapter is configured at the mount point in `static/js/main.js`:
 
@@ -197,12 +205,14 @@ const unmount = mountWorkspace(document.querySelector("#app"), {
 });
 ```
 
-These URLs are examples, not existing routes. Configure either capability independently. The adapter POSTs JSON and accepts `{ "error": "message" }` on non-2xx responses. Its expected contracts are:
+These are the live Flask routes. Configure either capability independently. The adapter POSTs JSON and preserves error status, code, field and source position on `ApiRequestError`. Its expected contracts are:
 
-- Solver request: `{ expression, method: "secant" | "newton", parameters: { x0, x1?, tolerance } }`, with numeric parameter values; `x1` is required for Secant and excluded for Newton. Response: `{ root, functionValue, iterations, converged, stopCode, stoppingReason, residualQuality, initialPoints: [{ x, y, role }], rows: [{ ...columnValues }] }`. Failed calculations may have null estimates; converged calculations require finite estimates. Optional adapter-supplied `columns` remain supported.
+- Solver request: `{ expression, method: "secant" | "newton", parameters: { x0, x1?, tolerance } }`, with numeric parameter values; `x1` is required for Secant and excluded for Newton. Response: `{ root, functionValue, iterations, converged, stopCode, stoppingReason, absoluteStep, residualWarning, residualQuality, columns: [{ key, label, title? }], initialPoints: [{ x, y, role }], rows: [{ ...columnValues }] }`. Failed calculations may have null estimates; converged calculations require finite estimates.
 - Sampling request: `{ expression, viewport: { xMin, xMax, yMin, yMax } }`. Response: `{ series: [{ points: [{ x, y }, null, ...], color? }], markers?: [{ x, y, label?, color? }] }`. Insert `null` between continuous segments at discontinuities. Do not return points connected across an asymptote.
 
 `graph.setSeries(series)` and `graph.setMarkers(markers)` accept the same arrays directly. `getViewport()`/`setViewport(bounds)` expose graph bounds, and `setStatus(message)` manages its connection/error message. Sampling is debounced after expression/view changes; solving happens only on Calculate. Both request paths abort superseded work and reject late responses. The browser suites exercise real APIs as well as deferred fixtures for request lifecycle checks.
+
+The workspace maps expression errors to the Function editor and numeric field errors to Solver. Completed algorithmic failures still render their partial table, last estimate and stopping reason. Editing any input clears the previous result; Reset restores default inputs while preserving appearance, navigation and graph view. Sampling and solving retain separate cancellation/version guards, including invalid submissions and teardown. Sampling success cannot clear an outstanding solver error. Explicit sample previews never invoke the solver, and appearance/view changes or Enter navigation do not calculate.
 
 ## Live Cartesian plotting and calculation markers (phase 06)
 
@@ -229,7 +239,7 @@ Optional selected-iteration secant/tangent geometry is deferred; the core graph 
 
 Recorded reference run for `x^2-2` at tolerance `0.000001`: Secant from 1 and 2 completed 6 updates with root `1.4142135623730954` and signed residual `8.881784197001252e-16`. Newton from 1 completed 5 updates with root `1.4142135623730951` and signed residual `4.440892098500626e-16`. The marker x coordinates retain these full values; labels are rounded for readability.
 
-Verified on 2026-12-08: **108 Python tests passed**, including the existing 96 tests and new sampling/API cases. All three Edge browser suites passed: workspace smoke, appearance and graph lifecycle checks. Coverage includes `x^2-2` with `(0,-2)`, initial points `(1,-1)`/`(2,2)`, full-precision root identity, Newton's single initial point, exact initial roots, `1/x`, off-grid simple/squared poles, `tan(x)`, `sqrt(x)`/`ln(x)` gaps, invalid requests, capped work, failed/suspicious solves, request races, repeated solves/reset, pan/zoom, resize, explicit Fit and all theme presets. The browser suites also verify no extra solves on graph interactions or appearance changes, and no sampling on appearance changes. Graph screenshots are written to ignored `.artifacts/graph-markers-{light,dark,mobile}.png`.
+Verified on 2026-12-08: **122 Python tests passed** and all five Chromium browser suites passed: workspace smoke, appearance, graph lifecycle, iteration binding and Phase 08 integration. Coverage includes both live solvers, finite response contracts, request size/JSON/numeric rejection, field/syntax errors, nullable failures, exact initial roots, partial traces, all 76 Secant/67 Newton updates, curve discontinuities, stale request/teardown guards, explicit previews, hidden guess retention, reset/view/appearance isolation and 390px/320px layouts. No browser exceptions or unexpected asset/API failures were observed. Screenshots are written to ignored `.artifacts/`.
 
 ## Function validation, normalization and evaluation
 
@@ -397,6 +407,7 @@ python tests/browser_smoke.py
 python tests/appearance_browser.py
 python tests/graph_browser.py
 python tests/iteration_binding_browser.py
+python tests/integration_browser.py
 ```
 
 The smoke suite uses an installed Chrome/Edge/Chromium through its debugging protocol. Set `BROWSER_BINARY` to the executable if auto-detection fails and `SECANTADIA_TEST_URL` for a different local server URL. In restricted test environments that cannot start Chromium's sandbox, `SECANTADIA_BROWSER_NO_SANDBOX=1` is an explicit test-only opt-in; the browser uses a temporary profile and loads the local app.
@@ -405,4 +416,6 @@ Checks cover tolerance-only fields/defaults, sample/reset state, rejected client
 
 The iteration-binding suite checks both live API schemas against the exact labels and order, numeric tolerance headings, terminal-row/summary/marker agreement, equality yielding FALSE, zero-update roots, preserved partial failures, null summary values, signed residuals, diagnostic warnings, text safety and generic adapters. It verifies all 76 Secant and 67 Newton updates in long solves, tiny nonzero scientific steps, keyboard access to the final update, desktop table width, 390px/320px horizontal scrolling, sample provenance, method switching and reset.
 
-The appearance suite checks all eight presets and all 32 preset/position/density combinations, state/selection/component preservation, canvas series/marker recoloring, absence of solver/sampling reruns, modal focus/Escape, actual cross-tab storage events, reloads, system defaults, corrupt/denied storage, reset isolation, and 390px/320px layouts. Semantic text/background pairs (including accents, statuses and button labels) meet 4.5:1, with a lowest measured ratio of approximately 5.26:1; control borders/focus indicators are checked at 3:1. Graph axes, default curves and every semantic marker role are also checked at 3:1 against the graph background. All four browser suites run in headless Chromium/Edge; screen-reader announcements and other browser engines have not been manually verified.
+The integration suite checks strict decimal/scientific numeric input, finite and nullable response shapes, method trace/summary agreement, structured HTTP error metadata, unavailable adapters, Calculate-only requests, expression/field errors, partial failures, equal-guess root shortcuts, preview isolation, reset/view retention and late-response/teardown guards.
+
+The appearance suite checks all eight presets and all 32 preset/position/density combinations, state/selection/component preservation, canvas series/marker recoloring, absence of solver/sampling reruns, modal focus/Escape, actual cross-tab storage events, reloads, system defaults, corrupt/denied storage, reset isolation, and 390px/320px layouts. Semantic text/background pairs (including accents, statuses and button labels) meet 4.5:1, with a lowest measured ratio of approximately 5.26:1; control borders/focus indicators are checked at 3:1. Graph axes, default curves and every semantic marker role are also checked at 3:1 against the graph background. All five browser suites run in headless Chromium/Edge; screen-reader announcements and other browser engines have not been manually verified.

@@ -39,6 +39,9 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     <main class="workspace__graph"></main>
     <section class="workspace__keyboard" id="workspace-keyboard" aria-label="Mathematical keyboard"></section>
   `;
+  if (!api.capabilities.sampling) {
+    element.querySelector(".workspace__integration-note").textContent = "Expression plotting is not connected in this workspace.";
+  }
   const settings = createAppearanceSettings({ preferences: preferenceService.getPreferences(), onChange: actions.appearanceChange, onReset: actions.resetAppearance, onClose: actions.appearanceClosed });
   const header = createAppHeader({ onTogglePanel: actions.togglePanel, onToggleKeyboard: actions.toggleKeyboard, onAppearance: actions.openAppearance, appearanceDialogId: settings.element.id });
   const navigation = createNavigationRail({ onNavigate: actions.navigate });

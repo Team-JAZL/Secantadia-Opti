@@ -1,4 +1,4 @@
-import { BackendUnavailableError } from "../../js/api.js";
+import { ApiRequestError, BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
 import { createSampleCalculation } from "../calculator/sample-calculations.js";
 import { METHODS, PARAMETER_FIELDS } from "../calculator/method-config.js";
@@ -26,10 +26,13 @@ export function createWorkspaceController({ state, api, appearance }) {
     state.update({ ...patch, calculation: { status, result: null, message: "" } });
   }
   async function calculate() {
+    if (destroyed) return;
+    const version = ++solverVersion;
+    solverRequest?.abort();
     const current = state.get();
     const expressionMissing = !current.expression.trim();
     const validation = components.solver.validate(current.method, current.parameters);
-    components.editor.setError(expressionMissing ? "Enter a function before calculating." : "");
+    components.editor.setError(expressionMissing ? "Enter a function before calculating." : "", "solver");
     components.solver.setErrors(validation.errors);
     navigate(expressionMissing ? "function" : "solver");
     if (expressionMissing || !validation.valid) {
@@ -38,8 +41,6 @@ export function createWorkspaceController({ state, api, appearance }) {
       else components.solver.focusFirstError();
       return;
     }
-    const version = ++solverVersion;
-    solverRequest?.abort();
     if (!api.capabilities.solver) {
       state.update({ calculation: { status: "unavailable", result: null, message: "Solver backend not connected. Your inputs are ready; no calculation has been run." } });
       return;
@@ -53,7 +54,18 @@ export function createWorkspaceController({ state, api, appearance }) {
       state.update({ calculation: { status: "success", source: "solver", snapshot, result: bindCalculationResult(result, snapshot), message: "" } });
     } catch (error) {
       if (destroyed || version !== solverVersion || error.name === "AbortError") return;
-      state.update({ calculation: { status: error instanceof BackendUnavailableError ? "unavailable" : "error", result: null, message: error.message || "The solver request failed. Please try again." } });
+      const expressionError = error instanceof ApiRequestError && (error.field === "expression" || error.code?.startsWith("expression_"));
+      const fieldError = error instanceof ApiRequestError && METHODS[current.method].fields.includes(error.field);
+      if (expressionError) {
+        components.editor.setError(error.message, "solver");
+        navigate("function");
+        components.editor.focus();
+      } else if (fieldError) {
+        components.solver.setErrors({ [error.field]: error.message });
+        navigate("solver");
+        components.solver.focusFirstError();
+      }
+      state.update({ calculation: { status: expressionError || fieldError ? "invalid" : error instanceof BackendUnavailableError ? "unavailable" : "error", result: null, message: error.message || "The solver request failed. Please try again." } });
     }
   }
   function render(next, previous = {}) {
@@ -133,6 +145,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       components = mountedComponents;
       plot = createWorkspacePlot({ api, graph: components.graph, editor: components.editor });
       components.solver.setConnected(api.capabilities.solver);
+      components.editor.setConnected?.(api.capabilities.solver || api.capabilities.sampling);
       unsubscribe = state.subscribe(render);
       render(state.get());
       if (appearance) {

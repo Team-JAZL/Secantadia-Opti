@@ -42,7 +42,7 @@ export function createResultSummary() {
       }
       element.querySelector(".result-summary__reason").textContent = result.stoppingReason;
       const warning = element.querySelector(".result-summary__warning");
-      warning.hidden = result.residualQuality?.below_tolerance !== false;
+      warning.hidden = !(result.residualWarning ?? (result.residualQuality?.below_tolerance === false));
       warning.textContent = warning.hidden ? "" : "Residual warning: |f(root)| is at or above tolerance." +
         (result.converged ? " A small step does not ensure a small residual." : "");
     },

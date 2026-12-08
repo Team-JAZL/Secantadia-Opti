@@ -1,4 +1,5 @@
 """Independent value, domain, discontinuity and workload checks for phase 06."""
+import json
 import math
 import unittest
 from unittest.mock import patch
@@ -96,7 +97,9 @@ class SamplingHttpTests(unittest.TestCase):
         cases += [{**payload("x"), "viewport": []}, {**payload("x"), "viewport": {"xMin": 0}}]
         for case in cases:
             with self.subTest(case=repr(case)[:150]):
-                response = self.client.post("/api/sample", json=case)
+                # Raw encoding deliberately permits invalid NaN/Infinity input;
+                # the application's finite JSON encoder correctly refuses it.
+                response = self.client.post("/api/sample", data=json.dumps(case), content_type="application/json")
                 self.assertEqual(response.status_code, 400)
                 self.assertIsInstance(response.json["error"], str)
                 self.assertIn("code", response.json)
