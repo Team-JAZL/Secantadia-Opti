@@ -20,6 +20,10 @@
   --color-axis: #63544d;
   --color-function-curve: var(--color-accent);
   --color-root-marker: var(--color-accent-secondary);
+  --color-initial-marker: var(--color-text);
+  --color-second-initial-marker: var(--color-accent-secondary);
+  --color-approximate-root-marker: var(--color-success);
+  --color-last-estimate-marker: var(--color-warning);
   --color-success: #166138;
   --color-warning: #755000;
   --color-error: #a31545;

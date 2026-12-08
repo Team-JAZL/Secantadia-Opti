@@ -1,8 +1,8 @@
 """Expression preparation and bounded point evaluation, independent of HTTP.
 
-Solvers and future graph orchestration must share prepare_expression.
+Solvers and graph orchestration share prepare_expression.
 Point samples preserve domain failures; they are not a continuity-aware graph
-polyline and must not be joined across asymptotes by a future graph sampler.
+polyline; the separate viewport sampler inserts suspected discontinuity gaps.
 """
 from dataclasses import dataclass
 from typing import Iterable

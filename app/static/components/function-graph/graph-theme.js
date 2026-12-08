@@ -3,6 +3,8 @@ const THEME_TOKENS = Object.freeze({
   gridMinor: "--color-grid-minor", axis: "--color-axis",
   tickLabel: "--color-text-muted", functionCurve: "--color-function-curve",
   rootMarker: "--color-root-marker",
+  initialMarker: "--color-initial-marker", secondInitialMarker: "--color-second-initial-marker",
+  approximateRootMarker: "--color-approximate-root-marker", lastEstimateMarker: "--color-last-estimate-marker",
 });
 
 // Canvas consumes the same resolved semantic tokens as DOM components. Reading

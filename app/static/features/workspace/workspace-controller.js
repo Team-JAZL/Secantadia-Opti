@@ -1,17 +1,17 @@
 import { BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
 import { createSampleCalculation } from "../calculator/sample-calculations.js";
-import { METHODS, PARAMETER_FIELDS } from "../calculator/method-config.js";
+import { METHODS, PARAMETER_FIELDS, createIterationColumns } from "../calculator/method-config.js";
+import { createCalculationMarkers } from "./calculation-markers.js";
+import { createWorkspacePlot } from "./workspace-plot.js";
 
 export function createWorkspaceController({ state, api, appearance }) {
   let components;
   let unsubscribe;
   let unsubscribeAppearance;
   let solverRequest;
-  let plotRequest;
-  let plotTimer;
+  let plot;
   let solverVersion = 0;
-  let plotVersion = 0;
   let destroyed = false;
 
   function navigate(activePanel) { state.update({ activePanel, panelCollapsed: false }); }
@@ -23,33 +23,6 @@ export function createWorkspaceController({ state, api, appearance }) {
     components?.editor.setError("");
     components?.solver.setErrors({});
     state.update({ ...patch, calculation: { status, result: null, message: "" } });
-  }
-  function schedulePlot() {
-    clearTimeout(plotTimer);
-    plotRequest?.abort();
-    const version = ++plotVersion;
-    if (!api.capabilities.sampling) return;
-    components.graph.setSeries([]);
-    components.graph.setMarkers([]);
-    const { expression, viewport } = state.get();
-    if (!expression.trim()) { components.graph.setStatus("Enter a function to plot"); return; }
-    if (!viewport) return;
-    components.graph.setStatus("Waiting for function samples…");
-    plotTimer = setTimeout(async () => {
-      plotRequest = new AbortController();
-      try {
-        const data = await api.sample({ expression, viewport }, { signal: plotRequest.signal });
-        if (destroyed || version !== plotVersion) return;
-        components.graph.setSeries(data.series);
-        components.graph.setMarkers(data.markers || []);
-        components.graph.setStatus(data.series.some(item => item.points?.some(Boolean)) ? "" : "No plottable samples in this view");
-        components.editor.setError("");
-      } catch (error) {
-        if (destroyed || version !== plotVersion || error.name === "AbortError") return;
-        components.graph.setStatus(error.message || "Function plotting failed");
-        components.editor.setError(error.message || "Could not plot this expression.");
-      }
-    }, 250);
   }
   async function calculate() {
     const current = state.get();
@@ -75,7 +48,8 @@ export function createWorkspaceController({ state, api, appearance }) {
     try {
       const result = await api.solve({ expression: current.expression, method: current.method, parameters: validation.values }, { signal: solverRequest.signal });
       if (destroyed || version !== solverVersion) return;
-      state.update({ calculation: { status: "success", result, message: "" } });
+      const snapshot = { expression: current.expression, method: current.method, parameters: { ...validation.values } };
+      state.update({ calculation: { status: "success", snapshot, result: { ...result, columns: result.columns?.length ? result.columns : createIterationColumns(snapshot.method, current.parameters.tolerance) }, message: "" } });
     } catch (error) {
       if (destroyed || version !== solverVersion || error.name === "AbortError") return;
       state.update({ calculation: { status: error instanceof BackendUnavailableError ? "unavailable" : "error", result: null, message: error.message || "The solver request failed. Please try again." } });
@@ -88,12 +62,15 @@ export function createWorkspaceController({ state, api, appearance }) {
     if (next.expression !== previous.expression) components.editor.setValue(next.expression);
     if (next.method !== previous.method || next.parameters !== previous.parameters || next.calculation !== previous.calculation) components.solver.update(next);
     if (next.calculation !== previous.calculation) {
+      plot.setCalculationMarkers(createCalculationMarkers(next.calculation));
       components.summary.update(next.calculation);
       const result = next.calculation.result;
       components.table.setData(result?.columns || [], result?.rows || [], next.calculation.status === "stale" ? "Inputs changed. Run another calculation to see updated iterations." : "", next.calculation.notice || "");
     }
     if (next.viewport !== previous.viewport) components.graph.setViewport(next.viewport);
-    if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) schedulePlot();
+    if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) {
+      plot.schedule(next, { clear: next.expression !== previous.expression });
+    }
   }
   function renderAppearance(preferences) {
     components.applyPreferences(preferences);
@@ -152,6 +129,7 @@ export function createWorkspaceController({ state, api, appearance }) {
     actions,
     connect(mountedComponents) {
       components = mountedComponents;
+      plot = createWorkspacePlot({ api, graph: components.graph, editor: components.editor });
       components.solver.setConnected(api.capabilities.solver);
       unsubscribe = state.subscribe(render);
       render(state.get());
@@ -162,9 +140,8 @@ export function createWorkspaceController({ state, api, appearance }) {
     },
     destroy() {
       destroyed = true;
-      solverVersion++; plotVersion++;
-      clearTimeout(plotTimer);
-      solverRequest?.abort(); plotRequest?.abort();
+      solverVersion++;
+      solverRequest?.abort(); plot?.destroy();
       unsubscribe?.();
       unsubscribeAppearance?.();
     },

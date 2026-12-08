@@ -36,6 +36,42 @@
     pointer-events: none; 
 }
 
+.function-graph__legend {
+    position: absolute;
+    top: 47px;
+    left: 17px;
+    max-width: calc(100% - 34px);
+    margin: 0;
+    padding: 6px 8px;
+    list-style: none;
+    border-radius: 3px;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font-size: 11px;
+    pointer-events: none;
+}
+
+.function-graph__legend li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+}
+
+.function-graph__marker-key {
+    flex: 0 0 8px;
+    height: 8px;
+    background: var(--marker-color);
+}
+
+.function-graph__marker-key--circle { border-radius: 50%; }
+.function-graph__marker-key--diamond { transform: rotate(45deg); }
+.function-graph__marker-key--cross {
+    background: linear-gradient(45deg, transparent 35%, var(--marker-color) 35%, var(--marker-color) 65%, transparent 65%),
+                linear-gradient(-45deg, transparent 35%, var(--marker-color) 35%, var(--marker-color) 65%, transparent 65%);
+}
+
 .function-graph__controls { 
     position: absolute; 
     right: 16px; 

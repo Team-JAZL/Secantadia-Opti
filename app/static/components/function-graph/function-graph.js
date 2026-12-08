@@ -1,8 +1,9 @@
 import { icon } from "../../js/icons.js";
 import { readGraphTheme } from "./graph-theme.js";
+import { drawMarkers, renderMarkerLegend } from "./graph-markers.js";
 
 const INITIAL_SCALE = 50;
-const MIN_SCALE = 8;
+const MIN_SCALE = 1e-6;
 const MAX_SCALE = 800;
 
 export function createFunctionGraph({ onViewportChange } = {}) {
@@ -13,8 +14,10 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   element.innerHTML = `
     <canvas class="function-graph__canvas" tabindex="0" role="img" aria-label="Coordinate plane. Drag to pan, scroll to zoom. With this plane focused, use arrow keys to pan, plus or minus to zoom, and zero to reset.">Interactive coordinate plane</canvas>
     <div class="function-graph__label">Coordinate plane</div>
+    <ul class="function-graph__legend" aria-label="Graph markers" hidden></ul>
     <div class="function-graph__controls" role="group" aria-label="Graph view">
       <button type="button" data-action="reset" aria-label="Reset graph view" title="Reset view (0)">${icon("expand")}</button>
+      <button type="button" data-action="fit" aria-label="Fit calculation markers" title="Fit calculation markers" hidden>Fit</button>
       <button type="button" data-action="in" aria-label="Zoom in" title="Zoom in (+)">${icon("plus")}</button>
       <button type="button" data-action="out" aria-label="Zoom out" title="Zoom out (−)">${icon("minus")}</button>
     </div>
@@ -23,6 +26,8 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   const canvas = element.querySelector("canvas");
   const context = canvas.getContext("2d");
   const status = element.querySelector(".function-graph__status");
+  const legend = element.querySelector(".function-graph__legend");
+  const fitButton = element.querySelector("[data-action='fit']");
   let width = 0;
   let height = 0;
   let pixelRatio = 1;
@@ -51,7 +56,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     scheduleDraw();
   }
 
-  function resize() {
+  function resize(source = "resize") {
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nextPixelRatio = Math.min(window.devicePixelRatio || 1, 3);
@@ -63,7 +68,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     pixelRatio = nextPixelRatio;
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
-    commit(viewportAt(center.x, center.y, scale), "resize");
+    commit(viewportAt(center.x, center.y, scale), source);
   }
 
   function zoom(factor, anchorX = width / 2, anchorY = height / 2) {
@@ -79,6 +84,16 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   }
 
   function resetView() { if (width && height) commit(viewportAt(0, 0, INITIAL_SCALE)); }
+
+  function fitMarkers() {
+    const points = markers.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
+    if (!points.length || width <= 80 || height <= 80) return;
+    const xs = points.map(point => point.x), ys = points.map(point => point.y);
+    const xMin = Math.min(...xs), xMax = Math.max(...xs), yMin = Math.min(...ys), yMax = Math.max(...ys);
+    const scale = Math.max(MIN_SCALE, Math.min(INITIAL_SCALE, (width - 80) / Math.max(1, xMax - xMin), (height - 80) / Math.max(1, yMax - yMin)));
+    const next = viewportAt(xMin / 2 + xMax / 2, yMin / 2 + yMax / 2, scale);
+    if (Object.values(next).every(Number.isFinite) && next.xMin < next.xMax && next.yMin < next.yMax) commit(next);
+  }
 
   function majorStep(scale) {
     const target = 50 / scale;
@@ -171,22 +186,13 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       }
       ctx.stroke();
     }
-    for (const marker of markers) {
-      if (!Number.isFinite(marker.x) || !Number.isFinite(marker.y)) continue;
-      const x = toX(marker.x);
-      const y = toY(marker.y);
-      ctx.fillStyle = marker.color || theme.rootMarker;
-      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = theme.background;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      if (marker.label) { ctx.font = '12px "Segoe UI", sans-serif'; ctx.textAlign = "left"; ctx.fillText(String(marker.label), x + 8, y - 10); }
-    }
+    drawMarkers(ctx, markers, { toX, toY, width, height }, theme);
     ctx.restore();
   }
   element.querySelector("[data-action='in']").addEventListener("click", () => zoom(1.25), { signal: events.signal });
   element.querySelector("[data-action='out']").addEventListener("click", () => zoom(.8), { signal: events.signal });
   element.querySelector("[data-action='reset']").addEventListener("click", resetView, { signal: events.signal });
+  fitButton.addEventListener("click", fitMarkers, { signal: events.signal });
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     const rect = canvas.getBoundingClientRect();
@@ -217,12 +223,12 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     } else return;
     event.preventDefault();
   }, { signal: events.signal });
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => resize());
   observer.observe(element);
-  window.addEventListener("resize", resize, { signal: events.signal });
+  window.addEventListener("resize", () => resize("window-resize"), { signal: events.signal });
   return {
     element,
-    refreshAppearance() { theme = readGraphTheme(element); scheduleDraw(); },
+    refreshAppearance() { theme = readGraphTheme(element); renderMarkerLegend(legend, markers, theme); scheduleDraw(); },
     getViewport: () => bounds ? { ...bounds } : null,
     setViewport(nextBounds) {
       if (!nextBounds || !["xMin", "xMax", "yMin", "yMax"].every(key => Number.isFinite(nextBounds[key])) || nextBounds.xMax <= nextBounds.xMin || nextBounds.yMax <= nextBounds.yMin) return;
@@ -234,7 +240,13 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       scheduleDraw();
     },
     setSeries(nextSeries = []) { series = nextSeries; scheduleDraw(); },
-    setMarkers(nextMarkers = []) { markers = nextMarkers; scheduleDraw(); },
+    setMarkers(nextMarkers = []) {
+      markers = nextMarkers;
+      theme ||= readGraphTheme(element);
+      renderMarkerLegend(legend, markers, theme);
+      fitButton.hidden = markers.length === 0;
+      scheduleDraw();
+    },
     setStatus(message = "") {
       status.replaceChildren();
       const dot = document.createElement("span");
@@ -242,6 +254,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       status.hidden = !message;
     },
     resetView,
+    fitMarkers,
     destroy() { destroyed = true; events.abort(); observer.disconnect(); cancelAnimationFrame(frame); element.remove(); },
   };
 }

@@ -89,7 +89,7 @@ def check_presets_and_contrast(browser):
               }
               const button=contrast(token('on-accent'),token('accent'));minimumText=Math.min(minimumText,button);
               if(button<4.5) failures.push({foreground:'on-accent',ratio:button});
-              for(const foreground of ['axis','function-curve','root-marker']) if(contrast(token(foreground),token('background'))<3) failures.push({foreground});
+              for(const foreground of ['axis','function-curve','root-marker','initial-marker','second-initial-marker','approximate-root-marker','last-estimate-marker']) if(contrast(token(foreground),token('background'))<3) failures.push({foreground});
               for(const foreground of ['border','focus-ring']) for(const background of ['surface','surface-raised']) if(contrast(token(foreground),token(background))<3) failures.push({foreground,background});
               return {failures,minimumText,background:token('background'),scheme:style.colorScheme,element:document.documentElement.dataset.element,mode:document.documentElement.dataset.mode,selected:document.querySelectorAll('.appearance-settings__preset[aria-pressed=true]').length};
             })()""")
@@ -200,13 +200,10 @@ def check_persistence_and_tabs(browser):
             peer.call("Runtime.enable")
             wait_for_workspace(peer)
             peer.js("document.querySelector('.app-header__appearance').click(); document.querySelector('[data-preset=earth-dark]').click(); document.querySelector('[data-preference=panelPosition][data-value=left]').click()")
-            time.sleep(.1)
-            b.settle()
-            assert b.js("document.documentElement.dataset.element==='earth' && document.documentElement.dataset.mode==='dark' && document.querySelector('.workspace').dataset.panelPosition==='left'")
+            b.wait_for("document.documentElement.dataset.element==='earth' && document.documentElement.dataset.mode==='dark' && document.querySelector('.workspace').dataset.panelPosition==='left'")
             b.js("document.querySelector('.app-header__appearance').click(); document.querySelector('.appearance-settings__reset').click()")
-            time.sleep(.1)
             assert b.js("localStorage.getItem('secantadia.appearance.v1')===null && localStorage.getItem('secantadia.test.unrelated')==='keep'")
-            assert peer.js("document.documentElement.dataset.element==='fire' && document.querySelector('.workspace').dataset.density==='comfortable'")
+            peer.wait_for("document.documentElement.dataset.element==='fire' && document.querySelector('.workspace').dataset.density==='comfortable'")
             assert not peer.errors, peer.errors
     finally:
         b.call("Target.closeTarget", {"targetId": target})

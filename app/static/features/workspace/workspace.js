@@ -30,7 +30,7 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     <aside class="workspace__panel" id="workspace-panel" aria-label="Function panel">
       <div class="workspace__panel-heading"><h1 tabindex="-1">Function</h1><button class="workspace__panel-close" type="button" aria-label="Hide input panel">${icon("close")}</button></div>
       <div class="workspace__panel-body">
-        <section class="workspace__view" data-panel="function" aria-label="Function editor"><div class="workspace__editor-slot"></div><div class="workspace__function-note">${icon("info")}<div><h2>A place to start exploring</h2><p>Enter a function, then set your initial guesses in Solver to find a root.</p><button type="button" class="workspace__open-solver">Open solver ${icon("arrow")}</button></div></div><div class="workspace__integration-note">Expression parsing and plotting await a backend connection.</div></section>
+        <section class="workspace__view" data-panel="function" aria-label="Function editor"><div class="workspace__editor-slot"></div><div class="workspace__function-note">${icon("info")}<div><h2>A place to start exploring</h2><p>Enter a function, then set your initial guesses in Solver to find a root.</p><button type="button" class="workspace__open-solver">Open solver ${icon("arrow")}</button></div></div><div class="workspace__integration-note">The curve updates as you type. Gaps indicate undefined values or suspected discontinuities; sampling may miss narrow features.</div></section>
         <section class="workspace__view" data-panel="solver" aria-label="Solver settings" hidden></section>
         <section class="workspace__view" data-panel="iterations" aria-label="Iteration history" hidden></section>
       </div>

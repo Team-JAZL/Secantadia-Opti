@@ -35,7 +35,7 @@ export function createResultSummary() {
         const term = document.createElement("dt");
         const detail = document.createElement("dd");
         term.textContent = label;
-        detail.textContent = String(value);
+        detail.textContent = value === null ? "Unavailable" : String(value);
         list.append(term, detail);
       }
       element.querySelector(".result-summary__reason").textContent = result.stoppingReason;
