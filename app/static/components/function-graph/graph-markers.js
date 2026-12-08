@@ -1,9 +1,12 @@
 // Draw semantic calculation markers and their accessible legend.
+import { formatValue } from "../../js/format-value.js";
+
 const ROLES = Object.freeze({
   x0: { token: "initialMarker", shape: "circle" },
   x1: { token: "secondInitialMarker", shape: "square" },
   "approximate-root": { token: "approximateRootMarker", shape: "diamond" },
   "last-estimate": { token: "lastEstimateMarker", shape: "cross" },
+  "next-estimate": { token: "nextEstimateMarker", shape: "diamond" },
 });
 
 // Marker appearance.
@@ -13,7 +16,9 @@ export function markerAppearance(marker, theme) {
 }
 
 // Draw markers.
-export function drawMarkers(ctx, markers, { toX, toY, width, height }, theme) {
+export function drawMarkers(ctx, markers, { toX, toY, width, height, showValues = true }, theme) {
+  const labels = [];
+  ctx.textBaseline = "alphabetic";
   for (const marker of markers) {
     if (!Number.isFinite(marker.x) || !Number.isFinite(marker.y)) continue;
     const x = toX(marker.x), y = toY(marker.y);
@@ -34,12 +39,26 @@ export function drawMarkers(ctx, markers, { toX, toY, width, height }, theme) {
     } else ctx.arc(x, y, 4.5, 0, Math.PI * 2);
     if (shape !== "cross") ctx.fill();
     ctx.stroke();
-    if (marker.label) {
+    if (marker.label || marker.shortLabel || showValues) {
       ctx.font = '12px "Segoe UI", sans-serif';
       ctx.textAlign = "left";
-      const label = String(marker.label);
-      const labelX = Math.max(6, Math.min(x + 9, width - ctx.measureText(label).width - 6));
-      ctx.fillText(label, labelX, Math.max(14, y - 12));
+      const name = String(marker.shortLabel || marker.label || "Point");
+      const label = showValues ? `${name} = ${formatValue(marker.x)}` : name;
+      const labelWidth = ctx.measureText(label).width;
+      const labelX = Math.max(6, Math.min(x + 9, width - labelWidth - 6));
+      let labelY = Math.max(16, Math.min(y - 12, height - 6));
+      for (let attempt = 0; attempt <= labels.length; attempt++) {
+        const overlap = labels.find(box => labelX < box.right && labelX + labelWidth > box.left && labelY - 13 < box.bottom && labelY > box.top);
+        if (!overlap) break;
+        labelY = overlap.bottom + 16;
+      }
+      if (labelY < height - 5) {
+        ctx.fillStyle = theme.background;
+        ctx.fillRect(labelX - 3, labelY - 13, labelWidth + 6, 17);
+        ctx.fillStyle = color;
+        ctx.fillText(label, labelX, labelY);
+        labels.push({ left: labelX - 3, right: labelX + labelWidth + 3, top: labelY - 13, bottom: labelY + 4 });
+      }
     }
   }
 }

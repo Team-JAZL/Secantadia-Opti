@@ -16,7 +16,8 @@ export const METHODS = Object.freeze({
       { key: "xi1", label: "xᵢ₊₁" },
       { key: "fxi", label: "f(xᵢ)" },
       { key: "fxi1", label: "f(xᵢ₊₁)" },
-      { key: "xi2", label: "xᵢ₊₂" },
+      // Identify the new estimate without coupling table styling to this method.
+      { key: "xi2", label: "xᵢ₊₂", role: "estimate" },
       { key: "error", label: "|xᵢ₊₂ − xᵢ₊₁|", title: "Absolute change from the previous estimate to the new Secant estimate" },
       { key: "withinTolerance", label: "Tolerance" },
     // Map each input to its presentation value.
@@ -30,7 +31,8 @@ export const METHODS = Object.freeze({
       { key: "xi", label: "xᵢ" },
       { key: "fxi", label: "f(xᵢ)" },
       { key: "dfxi", label: "f′(xᵢ)" },
-      { key: "xi1", label: "xᵢ₊₁" },
+      // Identify the new estimate without coupling table styling to this method.
+      { key: "xi1", label: "xᵢ₊₁", role: "estimate" },
       { key: "error", label: "|xᵢ₊₁ − xᵢ|", title: "Absolute change from the previous estimate to the new Newton–Raphson estimate" },
       { key: "withinTolerance", label: "Tolerance" },
     // Map each input to its presentation value.

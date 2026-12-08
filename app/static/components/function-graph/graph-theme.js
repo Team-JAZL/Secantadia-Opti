@@ -6,6 +6,7 @@ const THEME_TOKENS = Object.freeze({
   rootMarker: "--color-root-marker",
   initialMarker: "--color-initial-marker", secondInitialMarker: "--color-second-initial-marker",
   approximateRootMarker: "--color-approximate-root-marker", lastEstimateMarker: "--color-last-estimate-marker",
+  methodLine: "--color-method-line", nextEstimateMarker: "--color-next-estimate-marker",
 });
 
 // Canvas consumes the same resolved semantic tokens as DOM components. Reading and rendering remain local to the graph, with no preference-specific branches.

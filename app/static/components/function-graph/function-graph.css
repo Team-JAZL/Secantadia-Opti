@@ -1,5 +1,6 @@
 /* Style function graph surfaces, layout and interactive states. */
 .function-graph { 
+    container-type: inline-size;
     position: relative; 
     width: 100%; 
     height: 100%; 
@@ -25,10 +26,20 @@
     outline-offset: -4px; 
 }
 
-.function-graph__label { 
+.function-graph__details {
     position: absolute; 
     top: 15px; 
     left: 17px; 
+    display: grid;
+    justify-items: start;
+    gap: 7px;
+    max-width: min(360px, calc(100% - 64px));
+    max-height: calc(100% - 65px);
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+.function-graph__label {
     padding: 5px 8px; 
     background: var(--color-surface-raised);
     color: var(--color-text-muted);
@@ -38,10 +49,7 @@
 }
 
 .function-graph__legend {
-    position: absolute;
-    top: 47px;
-    left: 17px;
-    max-width: calc(100% - 34px);
+    max-width: 100%;
     margin: 0;
     padding: 6px 8px;
     list-style: none;
@@ -51,6 +59,84 @@
     font-size: 11px;
     pointer-events: none;
 }
+
+.function-graph__annotations {
+    max-width: 100%;
+    border-radius: 3px;
+    background: var(--color-surface-raised);
+}
+
+.function-graph__annotations summary {
+    padding: 6px 8px;
+    color: var(--color-text-muted);
+    font-size: 10px;
+    cursor: pointer;
+}
+
+.function-graph__construction-key {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    padding: 5px 8px;
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-size: 10px;
+}
+
+.function-graph__construction-key > span:first-child {
+    width: 21px;
+    flex-shrink: 0;
+    border-top: 2px dashed var(--color-method-line);
+}
+
+.function-graph__settings {
+    max-width: 100%;
+    padding: 8px;
+    border: 1px solid var(--color-divider);
+    border-radius: 4px;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font-size: 11px;
+}
+
+.graph-iterations { max-width: 100%; }
+
+.function-graph__values-toggle,
+.graph-iterations__toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: fit-content;
+    min-height: 22px;
+    cursor: pointer;
+}
+
+.function-graph__values-toggle input,
+.graph-iterations__toggle input { margin: 0; accent-color: var(--color-accent); }
+.graph-iterations__toggle:has(input:disabled) { color: var(--color-text-muted); cursor: default; }
+
+.graph-iterations__navigation {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.graph-iterations__navigation label { flex: 1; min-width: 0; }
+.graph-iterations__navigation select, .graph-iterations__navigation button {
+    min-height: 30px;
+    border: 1px solid var(--color-border);
+    border-radius: 3px;
+    color: var(--color-text);
+    background: var(--color-surface-raised);
+}
+
+.graph-iterations__navigation select { width: 100%; padding: 4px; }
+.graph-iterations__navigation button { flex: 0 0 30px; padding: 0; }
+.graph-iterations__navigation button:hover:enabled { color: var(--color-accent); background: var(--color-accent-soft); }
+.graph-iterations__navigation button:disabled { color: var(--color-text-muted); background: var(--color-surface); opacity: .65; }
+.graph-iterations__message { margin: 5px 0 0; max-width: 30ch; color: var(--color-text-muted); font-size: 10px; line-height: 1.5; }
 
 .function-graph__legend li {
     display: flex;
@@ -149,4 +235,10 @@
     .function-graph__status { 
         font-size: 9px; 
     } 
+}
+
+@container (max-width: 540px) {
+    .function-graph__hint { display: none; }
+    .function-graph__details { top: 10px; left: 10px; }
+    .function-graph__legend { font-size: 10px; }
 }

@@ -26,7 +26,7 @@ class IterationBindingTests(unittest.TestCase):
         for method in EXPECTED_COLUMNS:
             with self.subTest(method=method):
                 request = payload(source="x^3-2*x-5", method=method, x0=2, x1=3)
-                raw, _ = solve_with_initial_points(parse_solve_request(request))
+                raw, _, _ = solve_with_initial_points(parse_solve_request(request))
                 rows = serialize_iteration_rows(raw)
                 result = self.client.post("/api/solve", json=request).json
                 keys = [key for key, _ in EXPECTED_COLUMNS[method]]

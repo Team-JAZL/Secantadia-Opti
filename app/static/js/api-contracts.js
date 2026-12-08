@@ -22,6 +22,7 @@ export function isFiniteJson(value, depth = 0) {
 
 // Check terminal values and residual diagnostics against the solver outcome.
 function hasValidDiagnostics(data, method) {
+  if (data.computationTimeMs !== undefined && (!Number.isFinite(data.computationTimeMs) || data.computationTimeMs < 0)) return false;
   if (data.stopCode !== undefined && (typeof data.stopCode !== "string" || !data.stopCode)) return false;
   if (data.stopCode !== undefined && data.converged !== ["exact_zero", "tolerance"].includes(data.stopCode)) return false;
   if (data.stopCode === "exact_zero" && data.functionValue !== 0) return false;

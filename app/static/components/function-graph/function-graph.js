@@ -2,21 +2,33 @@
 import { icon } from "../../js/icons.js";
 import { readGraphTheme } from "./graph-theme.js";
 import { drawMarkers, renderMarkerLegend } from "./graph-markers.js";
+import { drawConstruction } from "./graph-construction.js";
+import { createGraphIterations } from "./graph-iterations.js";
 
 const INITIAL_SCALE = 50;
 const MIN_SCALE = 1e-6;
 const MAX_SCALE = 800;
 
 // Create function graph.
-export function createFunctionGraph({ onViewportChange } = {}) {
+export function createFunctionGraph({ onViewportChange, onIterationToggle, onIterationSelect } = {}) {
   const events = new AbortController();
   const element = document.createElement("section");
   element.className = "function-graph";
   element.setAttribute("aria-label", "Function graph");
   element.innerHTML = `
     <canvas class="function-graph__canvas" tabindex="0" role="img" aria-label="Coordinate plane. Drag to pan, scroll to zoom. With this plane focused, use arrow keys to pan, plus or minus to zoom, and zero to reset.">Interactive coordinate plane</canvas>
-    <div class="function-graph__label">Coordinate plane</div>
-    <ul class="function-graph__legend" aria-label="Graph markers" hidden></ul>
+    <div class="function-graph__details">
+      <div class="function-graph__label">Coordinate plane · f(x)</div>
+      <div class="function-graph__settings" role="group" aria-label="Graph display settings">
+        <label class="function-graph__values-toggle"><input type="checkbox" checked><span>Show x values</span></label>
+        <div class="function-graph__iteration-slot"></div>
+      </div>
+      <details class="function-graph__annotations" open hidden>
+        <summary>Points and guides</summary>
+        <ul class="function-graph__legend" aria-label="Graph markers" hidden></ul>
+        <p class="function-graph__construction-key" hidden><span aria-hidden="true"></span><span></span></p>
+      </details>
+    </div>
     <div class="function-graph__controls" role="group" aria-label="Graph view">
       <button type="button" data-action="reset" aria-label="Reset graph view" title="Reset view (0)">${icon("expand")}</button>
       <button type="button" data-action="fit" aria-label="Fit calculation markers" title="Fit calculation markers" hidden>Fit</button>
@@ -30,16 +42,23 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   const status = element.querySelector(".function-graph__status");
   const legend = element.querySelector(".function-graph__legend");
   const fitButton = element.querySelector("[data-action='fit']");
+  const annotations = element.querySelector(".function-graph__annotations");
+  const constructionKey = element.querySelector(".function-graph__construction-key");
+  const pointValues = element.querySelector(".function-graph__values-toggle input");
+  const iterations = createGraphIterations({ onToggle: onIterationToggle, onSelect: onIterationSelect });
+  element.querySelector(".function-graph__iteration-slot").append(iterations.element);
   let width = 0;
   let height = 0;
   let pixelRatio = 1;
   let bounds = null;
   let series = [];
   let markers = [];
+  let construction = null;
   let frame = 0;
   let drag = null;
   let destroyed = false;
   let theme = null;
+  let compactDetails = null;
 
   // Derive equal-scale graph bounds from a center and pixel scale.
   function viewportAt(centerX, centerY, scale) {
@@ -74,6 +93,8 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     const center = centerOf();
     width = rect.width;
     height = rect.height;
+    const compact = width <= 540;
+    if (compact !== compactDetails) { annotations.open = !compact; compactDetails = compact; }
     pixelRatio = nextPixelRatio;
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
@@ -102,7 +123,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     const points = markers.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
     if (!points.length || width <= 80 || height <= 80) return;
     // Map each input to its presentation value.
-    const xs = points.map(point => point.x), ys = points.map(point => point.y);
+    const xs = points.map(point => point.x), ys = points.flatMap(point => point.projectToAxis ? [point.y, 0] : [point.y]);
     const xMin = Math.min(...xs), xMax = Math.max(...xs), yMin = Math.min(...ys), yMax = Math.max(...ys);
     const scale = Math.max(MIN_SCALE, Math.min(INITIAL_SCALE, (width - 80) / Math.max(1, xMax - xMin), (height - 80) / Math.max(1, yMax - yMin)));
     const next = viewportAt(xMin / 2 + xMax / 2, yMin / 2 + yMax / 2, scale);
@@ -190,6 +211,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
 
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.clip();
+    drawConstruction(ctx, markers, construction, { bounds, toX, toY }, theme);
     for (const item of series) {
       ctx.beginPath();
       ctx.strokeStyle = item.color || theme.functionCurve;
@@ -205,7 +227,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       }
       ctx.stroke();
     }
-    drawMarkers(ctx, markers, { toX, toY, width, height }, theme);
+    drawMarkers(ctx, markers, { toX, toY, width, height, showValues: pointValues.checked }, theme);
     ctx.restore();
   }
   // Handle the click event and update local component state.
@@ -214,6 +236,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   element.querySelector("[data-action='out']").addEventListener("click", () => zoom(.8), { signal: events.signal });
   element.querySelector("[data-action='reset']").addEventListener("click", resetView, { signal: events.signal });
   fitButton.addEventListener("click", fitMarkers, { signal: events.signal });
+  pointValues.addEventListener("change", scheduleDraw, { signal: events.signal });
   // Handle the wheel event and update local component state.
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
@@ -274,11 +297,21 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     },
     // Replace sampled curve data and schedule a redraw.
     setSeries(nextSeries = []) { series = nextSeries; scheduleDraw(); },
+    // Replace the selected tangent or secant independently of sampled function data.
+    setConstruction(nextConstruction = null) {
+      construction = nextConstruction;
+      constructionKey.hidden = !construction;
+      constructionKey.lastElementChild.textContent = construction ? `${construction.label} · dashed guides to y = 0` : "";
+      scheduleDraw();
+    },
+    // Bind the iteration control without changing the graph viewport.
+    setIterationState(next) { iterations.update(next); },
     // Replace semantic graph markers and refresh their legend.
     setMarkers(nextMarkers = []) {
       markers = nextMarkers;
       theme ||= readGraphTheme(element);
       renderMarkerLegend(legend, markers, theme);
+      annotations.hidden = markers.length === 0;
       fitButton.hidden = markers.length === 0;
       scheduleDraw();
     },
@@ -292,6 +325,6 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     resetView,
     fitMarkers,
     // Release the resources and state owned by this instance.
-    destroy() { destroyed = true; events.abort(); observer.disconnect(); cancelAnimationFrame(frame); element.remove(); },
+    destroy() { destroyed = true; events.abort(); observer.disconnect(); iterations.destroy(); cancelAnimationFrame(frame); element.remove(); },
   };
 }

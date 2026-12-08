@@ -75,7 +75,7 @@ The solver works with finite real values. For example, `sqrt(x)` requires $x\geq
 
 The defaults are Secant, `x0 = 2`, `x1 = 3` and tolerance `0.000001`. Only **Calculate** runs a calculation. The math keyboard's return key opens Solver, and Enter in a numeric field moves through the controls.
 
-The result summary shows the root or last available estimate, its signed function value, the completed iteration count, convergence status and stopping reason. A residual warning means the final function value remains large relative to the initial function values. Check that warning alongside the stopping reason: a small change in estimates does not prove that a mathematical root exists.
+The result summary shows the root or last available estimate, its signed function value, the completed iteration count, computation time in milliseconds, convergence status and stopping reason. Computation time uses the same high-resolution monotonic server clock and timing boundaries for both methods: from function setup through solver completion, including symbolic derivative preparation and evaluation when needed. A residual warning means the final function value remains large relative to the initial function values. Check that warning alongside the stopping reason: a small change in estimates does not prove that a mathematical root exists.
 
 For a first calculation, paste `x^3 - 2*x - 5` or choose its example button and use the defaults. Secant completes six updates and estimates a root near **2.094551482**. Newton–Raphson with `x0 = 2` and the same tolerance completes four updates and reaches the same root to the displayed precision.
 
@@ -98,13 +98,21 @@ The final column's heading displays the calculation's tolerance. Its cells show 
 
 If an initial guess already evaluates to zero, the app shows **No updates required**, zero iterations and an empty table. If a calculation stops with an error, any completed rows remain available with the last valid estimate. A failure before the first completed update has no iteration rows.
 
+Enable **Show iterations** on the graph after a calculation to inspect the method construction. Select an iteration from the dropdown, use the previous/next arrows, or select a table row. The selected row is highlighted while this mode is enabled. Iteration 0 is the first completed update, matching the table.
+
+Each selected Secant step shows the two current points on `f(x)` and the dashed secant line through them. Each Newton–Raphson step shows the current point and the dashed tangent using the solver's symbolic derivative at that point. Dashed vertical guides connect the current points to `y = 0`. The line's x-axis intercept is labelled **Next x** until the selected step is the accepted converged step, when it is labelled **Approximate root**. Exact-root steps can converge without satisfying the step tolerance. Failed calculations and residual warnings retain the **Next x** label.
+
+Turning this setting off restores the initial-point and final-result view. Selecting a step uses the saved unrounded calculation and does not run another solve or move the graph. **Fit calculation markers** brings the selected points and their axis projections into view. Editing inputs clears the construction; the next calculation starts at iteration 0. Sample previews and calculations with no completed updates have no selectable method steps.
+
+Expand **Points and guides** to inspect the coordinate legend. It starts collapsed on small graphs to leave more room for the curve. During iteration mode, hover over a coordinate entry to inspect its unrounded solver values.
+
 Numbers are formatted for readability, while calculations use unrounded values. Small or large values may use scientific notation. On narrow screens, scroll inside the table to see every column.
 
 ### Use the graph and workspace controls
 
 - Drag the graph to pan, scroll to zoom, or use its zoom and reset buttons.
 - With the graph focused, use the arrow keys to pan, `+`/`-` to zoom and `0` to reset the view.
-- After a calculation, inspect the labelled initial points and approximate-root or last-estimate marker. **Fit calculation markers** brings those points into view.
+- After a calculation, inspect the labelled initial points, their dashed guides to `y = 0`, and the approximate-root or last-estimate marker. **Fit calculation markers** brings those points and guides into view.
 - Use the header controls to show or hide the input panel and math keyboard. Drag the panel divider to adjust its width.
 - Open **Appearance** to choose Fire, Water, Air or Earth in Light or Dark mode, change panel position, or adjust spacing.
 

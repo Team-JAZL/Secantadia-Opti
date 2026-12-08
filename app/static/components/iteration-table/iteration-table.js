@@ -3,7 +3,8 @@ import { icon } from "../../js/icons.js";
 import { formatValue } from "../../js/format-value.js";
 
 // Create iteration table.
-export function createIterationTable() {
+export function createIterationTable({ onSelect } = {}) {
+  const events = new AbortController();
   const element = document.createElement("section");
   element.className = "iteration-table";
   element.innerHTML = `<p class="iteration-table__notice" hidden></p><div class="iteration-table__empty">${icon("table")}<h3>No iterations yet</h3><p>Run a calculation to follow the method, one step at a time.</p></div><div class="iteration-table__scroll" tabindex="0" role="region" aria-label="Iteration data" hidden><table><caption>Calculation iterations</caption><thead></thead><tbody></tbody></table></div><p class="iteration-table__scroll-hint" hidden>Scroll horizontally to view all columns.</p>`;
@@ -11,6 +12,30 @@ export function createIterationTable() {
   const scroll = element.querySelector(".iteration-table__scroll");
   const hint = element.querySelector(".iteration-table__scroll-hint");
   let resetScrollPending = false;
+  let selectionEnabled = false;
+  // Keep native buttons in the iteration column so row selection works with a keyboard.
+  function setSelection(enabled, index) {
+    selectionEnabled = enabled;
+    for (const [position, row] of [...element.querySelectorAll("tbody tr")].entries()) {
+      row.classList.toggle("iteration-table__row--selectable", enabled);
+      row.classList.toggle("iteration-table__row--selected", enabled && position === index);
+      const cell = row.querySelector('[data-column="iteration"]');
+      if (!cell) continue;
+      const label = cell.dataset.iterationLabel;
+      if (enabled) {
+        let button = cell.querySelector("button");
+        if (!button) { button = document.createElement("button"); button.type = "button"; cell.replaceChildren(button); }
+        button.textContent = label;
+        button.setAttribute("aria-label", `Show iteration ${label} on graph`);
+        button.setAttribute("aria-pressed", String(position === index));
+      } else cell.textContent = label;
+    }
+  }
+  // Delegate row and native-button clicks to the selected trace position.
+  element.addEventListener("click", event => {
+    const row = event.target.closest("tbody tr");
+    if (selectionEnabled && row && element.contains(row)) onSelect?.(Number(row.dataset.position));
+  }, { signal: events.signal });
   // Expose horizontal overflow guidance when the iteration table needs it.
   function updateOverflow() {
     if (scroll.hidden || scroll.clientWidth === 0) { hint.hidden = true; return; }
@@ -21,6 +46,7 @@ export function createIterationTable() {
   observer.observe(scroll);
   return {
     element,
+    setSelection,
     // Measure the width required to display all iteration columns.
     getPreferredWidth() {
       if (scroll.hidden || scroll.clientWidth === 0) return 0;
@@ -56,14 +82,22 @@ export function createIterationTable() {
       }
       head.append(header);
       const fragment = document.createDocumentFragment();
-      for (const row of rows) {
+      for (const [position, row] of rows.entries()) {
         const tr = document.createElement("tr");
+        tr.dataset.position = String(position);
+        // Use the solver's terminal tolerance check; never compare rounded values.
+        const withinTolerance = position === rows.length - 1 && row.withinTolerance === true;
+        tr.classList.toggle("iteration-table__row--within-tolerance", withinTolerance);
         for (const column of columns) {
           const cell = document.createElement("td");
           const value = row[column.key];
           cell.textContent = formatValue(value);
           cell.dataset.column = column.key;
+          if (column.key === "iteration") cell.dataset.iterationLabel = cell.textContent;
           if (typeof value === "boolean") cell.dataset.boolean = String(value);
+          if (withinTolerance && column.role === "estimate" && Number.isFinite(value)) {
+            cell.classList.add("iteration-table__root");
+          }
           tr.append(cell);
         }
         fragment.append(tr);
@@ -73,6 +107,6 @@ export function createIterationTable() {
       updateOverflow();
     },
     // Release the resources and state owned by this instance.
-    destroy() { observer.disconnect(); element.remove(); },
+    destroy() { events.abort(); observer.disconnect(); element.remove(); },
   };
 }

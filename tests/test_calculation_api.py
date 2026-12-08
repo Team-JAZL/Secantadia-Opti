@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 from app import create_app
 from app.math_engine.expression_evaluation import CompiledFunction
-from app.services.expression_service import prepare_expression
+from app.services.expression_service import prepare_derivative, prepare_expression
+from app.services.solver_serialization import serialize_solver_result
 from app.services.solver_service import solve_with_initial_points
 
 
@@ -87,6 +88,59 @@ class CalculationApiTests(unittest.TestCase):
         with patch("app.services.calculation_service.solve_with_initial_points", wraps=solve_with_initial_points) as solve:
             self.calculate()
         solve.assert_called_once()
+
+    # Preserve fractional milliseconds and measure each submission independently.
+    def test_computation_time_uses_nanosecond_differences_for_both_methods(self):
+        for method in ("secant", "newton"):
+            with self.subTest(method=method):
+                base = 10**18
+                with patch("app.services.solver_service.perf_counter_ns",
+                           side_effect=[base, base + 1_234_567, base + 3_000_000, base + 4_000_000]) as clock:
+                    first = self.calculate(method=method)
+                    second = self.calculate(method=method)
+                self.assertEqual(first["computationTimeMs"], 1.234567)
+                self.assertEqual(second["computationTimeMs"], 1)
+                self.assertEqual(clock.call_count, 4)
+                self.assertEqual(first["root"], second["root"])
+
+    # Include compilation and lazy differentiation but exclude graph-only work and serialization.
+    def test_computation_timer_boundaries_are_shared_by_both_methods(self):
+        for method in ("secant", "newton"):
+            for initial_root in (False, True):
+                with self.subTest(method=method, initial_root=initial_root):
+                    snapshots = []
+                    with patch("app.services.solver_service.prepare_expression", wraps=prepare_expression) as compiler, \
+                         patch("app.services.solver_service.prepare_derivative", wraps=prepare_derivative) as derivative, \
+                         patch.object(CompiledFunction, "evaluate_for_solver", autospec=True,
+                                      side_effect=CompiledFunction.evaluate_for_solver) as evaluator, \
+                         patch("app.services.calculation_service.serialize_solver_result", wraps=serialize_solver_result) as serializer:
+                        # Snapshot work completed at each timer boundary without delaying the solver.
+                        def clock():
+                            snapshots.append((compiler.call_count, derivative.call_count,
+                                              evaluator.call_count, serializer.call_count))
+                            return len(snapshots) * 1_000_000
+
+                        with patch("app.services.solver_service.perf_counter_ns", side_effect=clock):
+                            result = self.calculate(method=method, source="x^2-1" if initial_root else "x^2-2")
+                    self.assertEqual(snapshots[0], (0, 0, 0, 0))
+                    self.assertEqual(snapshots[1][0], 1)
+                    self.assertEqual(snapshots[1][1], int(method == "newton" and not initial_root))
+                    self.assertGreater(snapshots[1][2], 0)
+                    self.assertEqual(snapshots[1][3], 0)
+                    extra_evaluations = int(method == "secant" and initial_root)
+                    self.assertEqual(evaluator.call_count - snapshots[1][2], extra_evaluations)
+                    self.assertEqual(result["computationTimeMs"], 1)
+                    serializer.assert_called_once()
+
+    # Return real finite durations even for immediate roots and unsuccessful solver outcomes.
+    def test_computation_time_is_available_for_all_solver_outcomes(self):
+        for method in ("secant", "newton"):
+            for source, x0 in (("x^2-2", 1), ("x", 0), ("x^2+1", 0), ("ln(x)", -1)):
+                with self.subTest(method=method, source=source):
+                    duration = self.calculate(method=method, source=source, x0=x0)["computationTimeMs"]
+                    self.assertIsInstance(duration, (int, float))
+                    self.assertTrue(math.isfinite(duration))
+                    self.assertGreater(duration, 0)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,8 @@
   --color-second-initial-marker: var(--color-accent-secondary);
   --color-approximate-root-marker: var(--color-success);
   --color-last-estimate-marker: var(--color-warning);
+  --color-method-line: var(--color-accent-secondary);
+  --color-next-estimate-marker: var(--color-accent);
   --color-success: #166138;
   --color-warning: #755000;
   --color-error: #a31545;
