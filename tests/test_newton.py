@@ -1,4 +1,5 @@
 """Compile-once Newton integration and numerical termination semantics."""
+import inspect
 import math
 import unittest
 from unittest.mock import patch
@@ -6,7 +7,7 @@ from unittest.mock import patch
 from app.math_engine.contracts import StopCode
 from app.math_engine.numerical_guards import SolveGuard
 from app.services.expression_service import prepare_derivative, prepare_expression
-from app.services.solver_service import parse_solve_request, solve_newton
+from app.services.solver_service import SolverRequestError, parse_solve_request, solve_newton
 from methods.newton_raphson import solve_newton as newton_recurrence
 
 
@@ -35,7 +36,7 @@ class NewtonIntegrationTests(unittest.TestCase):
 
     def test_exact_initial_roots_skip_derivative_compilation_entirely(self):
         with patch("app.services.solver_service.prepare_derivative", side_effect=AssertionError("unneeded derivative")):
-            for source, x0 in (("abs(x)", 0), ("sqrt(x)", 0), ("0", 3), ("(-2)^x-1", 0)):
+            for source, x0 in (("x^2", 0), ("abs(x)", 0), ("sqrt(x)", 0), ("0", 3), ("(-2)^x-1", 0)):
                 with self.subTest(source=source):
                     result = solve(source, x0)
                     self.assertEqual(result.stop_code, StopCode.EXACT_ZERO)
@@ -50,11 +51,11 @@ class NewtonIntegrationTests(unittest.TestCase):
             ("(x^2-1)/(x-1)", 1, StopCode.DOMAIN_ERROR),
             ("abs(x)+1", 0, StopCode.NONDIFFERENTIABLE),
             ("sqrt(x)+1", 0, StopCode.NONDIFFERENTIABLE),
+            ("sqrt(x)-1", 0, StopCode.NONDIFFERENTIABLE),
             ("(-2)^x", 2, StopCode.UNSUPPORTED_DERIVATIVE),
             ("ln(x)+1000", 1e-320, StopCode.DERIVATIVE_DOMAIN_ERROR),
             ("x^2+1", 0, StopCode.ZERO_DERIVATIVE),
             ("5", 3, StopCode.ZERO_DERIVATIVE),
-            ("1e-15*x+1", 0, StopCode.ZERO_DERIVATIVE),
         )
         for source, x0, code in cases:
             with self.subTest(source=source):
@@ -62,7 +63,7 @@ class NewtonIntegrationTests(unittest.TestCase):
                 self.assertEqual(result.stop_code, code)
                 self.assertFalse(result.converged)
                 self.assertEqual(result.updates, 0)
-                self.assertEqual(result.approximation, x0)
+                self.assertEqual(result.approximation, None if code == StopCode.DOMAIN_ERROR else x0)
                 self.assertTrue(result.reason)
 
     def test_strict_absolute_step_tolerance(self):
@@ -75,11 +76,13 @@ class NewtonIntegrationTests(unittest.TestCase):
         self.assertEqual(below_boundary.terminal_step, 0.5)
 
     def test_invalid_candidate_preserves_last_valid_iterate(self):
-        result = solve("ln(x)+10", 1)
-        self.assertEqual(result.stop_code, StopCode.DOMAIN_ERROR)
-        self.assertEqual(result.approximation, 1)
-        self.assertEqual(result.function_value, 10)
-        self.assertEqual(result.updates, 0)
+        for source, x0, residual in (("ln(x)+10", 1, 10), ("ln(x)", 10, math.log(10))):
+            with self.subTest(source=source):
+                result = solve(source, x0)
+                self.assertEqual(result.stop_code, StopCode.DOMAIN_ERROR)
+                self.assertEqual(result.approximation, x0)
+                self.assertEqual(result.function_value, residual)
+                self.assertEqual(result.updates, 0)
 
     def test_cycles_stagnation_and_nonfinite_updates_do_not_converge(self):
         cycle = solve("x^3-2x+2", 0)
@@ -113,6 +116,18 @@ class NewtonIntegrationTests(unittest.TestCase):
         self.assertTrue(result.converged)
         self.assertAlmostEqual(result.approximation, math.log(3)/2)
         self.assertAlmostEqual(result.trace[0].dfxi, 2 * math.e)
+
+    def test_wrong_method_and_extra_solver_parameters_are_rejected(self):
+        request = parse_solve_request({
+            "expression": "x", "method": "secant",
+            "parameters": {"x0": 1, "x1": 2, "tolerance": 1e-6},
+        })
+        with self.assertRaises(SolverRequestError):
+            solve_newton(request)
+        self.assertEqual(set(inspect.signature(newton_recurrence).parameters), {"function", "derivative", "x0", "tolerance"})
+        for key in ("x1", "maxIterations", "max_iterations", "_test_update_ceiling", "budget"):
+            with self.assertRaises(TypeError):
+                newton_recurrence(lambda x: x, lambda x: 1, x0=1, tolerance=1e-6, **{key: 1})
 
 
 if __name__ == "__main__":

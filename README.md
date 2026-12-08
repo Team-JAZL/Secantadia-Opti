@@ -273,7 +273,7 @@ Use the compiled derivative callable to retain its domain policy; reparsing the 
 
 The service compiles the derivative only when the first Newton update needs it and reuses it at each current iterate. A valid exact root stops before differentiation, including `abs(x)` or `sqrt(x)` at zero. Newton distinguishes original `domain_error`, `derivative_domain_error`, `nondifferentiable`, `unsupported_derivative` and `zero_derivative` stops. In the expression API their corresponding error codes are `expression_domain`, `derivative_domain`, `nondifferentiable` and `unsupported_derivative`; a valid zero slope is a numeric value. No failure triggers a finite-difference fallback.
 
-Newton aborts with `zero_derivative` when `abs(f'(x)) <= 1e-14`, using the fixed protective floor in `numerical_guards.py`. This absolute policy can reject heavily scaled functions with small slopes; it is separate from the user's step tolerance. Candidate-domain failures retain the last valid iterate and count no failed update. Exact zero and strict step tolerance use the existing result and table schemas. The implementation is callable from Python; browser solver integration remains pending.
+Newton reports `zero_derivative` only for an evaluated zero slope. Finite nonzero derivatives are accepted regardless of scale; the quotient, candidate and absolute step must remain finite. Candidate-domain failures retain the last successfully evaluated iterate and count no failed update. See the phase 05 solver details below. The implementation is callable from Python; browser solver integration remains pending.
 
 ## Secant Method for Root-finding
 
@@ -311,6 +311,29 @@ print(result.function_value)  # Signed residual: 3.552713678800501e-15
 ```
 
 `tests/test_secant.py` checks every cubic row against an independent recurrence and verifies its residual with a separate polynomial evaluator. It checks the square-root reference steps, same-sign guesses, scaled functions, exact initial roots, strict equality, invalid inputs, failed candidate traces, cancellation, overflow, underflow, stagnation, cycles and injected safety aborts. An exact-rational oracle derives 76 updates for `x^2` from guesses 1 and 2 at tolerance `1e-16`, demonstrating that normal convergence continues beyond 50 updates. The solver's signature exposes no iteration budget. HTTP routes and phase 07 table translation remain pending.
+
+## Newton–Raphson Method for Root-finding
+
+Phase 05 is implemented by `methods/newton_raphson.py`. The pure solver consumes a prepared function, a symbolic derivative evaluator, finite `x0` and positive finite tolerance. `app/services/solver_service.py` compiles the expression once and prepares the derivative lazily on its first evaluation. Differentiation rules stay in `app/math_engine/`; the recurrence does not require `x1` or accept a client iteration budget.
+
+```text
+dfxi = f'(xi)
+xi1 = xi - fxi / dfxi
+error = abs(xi1 - xi)
+withinTolerance = error < tolerance
+```
+
+Inputs are validated before function evaluation. A valid exact initial root returns zero updates without compiling or evaluating the derivative, including `x^2`, `abs(x)` and `sqrt(x)` at zero. Each candidate function value is evaluated once through the checked solver path and cached for the next update and final signed residual. The symbolic derivative wrapper separately retains its original-domain validation at each current iterate.
+
+`NewtonStep` preserves exactly seven columns in order: `iteration`, `xi`, `fxi`, `dfxi`, `xi1`, `error`, `withinTolerance`. The derivative belongs to `xi`; `f(xi1)` stays internal. Rows are unrounded, zero based and count only completed finite updates. A failed candidate retains all completed rows and the last valid estimate/residual. Invalid initial inputs return `invalid_input` with absent estimate/residual; a failed initial evaluation also leaves them absent.
+
+The shared guard checks exact evaluated zero, stagnation, strict absolute step tolerance, then cycles, in that order. An exact root can have a FALSE tolerance cell; stagnation can have a TRUE cell while remaining nonconverged. A step equal to tolerance is FALSE. Residual magnitude never decides convergence: the signed residual and `residual_quality` are reported separately, with an explanatory reason when a tolerance stop still has a large residual. Undefined, nondifferentiable or unsupported derivatives remain distinct from a zero slope; for example, `sqrt(x)-1` at zero returns `nondifferentiable` under the conservative phase 03 policy.
+
+There is no absolute derivative cutoff, finite-difference fallback, damping or backtracking. Scaled equations such as `1e-20*(x^2-2)` follow the ordinary Newton recurrence. Nonfinite quotients, candidates or steps abort with `invalid_update`. Like Secant, Newton uses `CompiledFunction.evaluate_for_solver()` so detectable literal or arithmetic underflow cannot become an exact-root success. Ordinary expression evaluation and sampling keep their existing behavior; custom float-only callables must signal their own underflow.
+
+The reference's `exact_root`, `tolerance_reached` and `safety_limit` outcomes map to the established shared codes `exact_zero`, `tolerance` and `resource_exhaustion`. The internal emergency ceiling preserves the completed trace and never claims convergence. It does not impose a 50-update default: `x^2` from `x0=1` at tolerance `1e-20` takes exactly 67 binary halvings, with final estimate and step both `2^-67` and a nonzero residual `2^-134`.
+
+`tests/test_newton.py` covers compile-once service integration, lazy differentiation, distinct derivative failures and the public parameter boundary. `tests/test_newton_solver.py` covers independent recurrence and residual oracles, the square-root reference steps, the four-update cubic example, scale invariance, exact binary halving, strict tolerance boundaries, cached evaluations, partial traces, invalid inputs, nonfinite arithmetic, underflow, residual diagnostics and injected safety aborts. Existing derivative and table-schema suites cover symbolic rules and column compatibility. HTTP integration remains a separate phase.
 
 ## Checks
 
