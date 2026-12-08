@@ -1,0 +1,46 @@
+.navigation-rail { 
+    display: flex; 
+    flex-direction: column; 
+    align-items: stretch; 
+    gap: 7px; 
+    padding: var(--space-nav-y) 0;
+    height: 100%; 
+    background: var(--color-surface-raised);
+}
+
+.navigation-rail__item {
+    position: relative; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center; 
+    gap: 7px; 
+    min-height: var(--size-nav-item);
+    width: 100%; 
+    padding: 10px 2px; 
+    border: 0; 
+    background: transparent; 
+    color: var(--color-text-muted);
+    font-size: 10px; 
+}
+
+.navigation-rail__item:hover { 
+    background: var(--color-surface);
+    color: var(--color-accent); 
+}
+
+.navigation-rail__item--active { 
+    color: var(--color-accent); 
+    background: var(--color-accent-soft);
+}
+
+.navigation-rail__item--active::before { 
+    content: ""; 
+    position: absolute; 
+    left: 0; 
+    top: 13px; 
+    bottom: 13px; 
+    width: 3px; 
+    border-radius: 0 3px 3px 0; 
+    background: var(--color-accent); 
+}

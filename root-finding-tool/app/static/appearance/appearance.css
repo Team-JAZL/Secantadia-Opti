@@ -1,0 +1,133 @@
+/* The single source of palette colors. Preview strips use the same declarations
+   as the document root, so settings never maintain a second color registry. */
+:root, [data-appearance-preview] {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-surface: #fff4ee;
+  --color-surface-raised: #ffffff;
+  --color-text: #29252b;
+  --color-text-muted: #625c66;
+  --color-border: #8b8180;
+  --color-divider: #e4d8d2;
+  --color-accent: #b8321d;
+  --color-accent-hover: #972515;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #ffede3;
+  --color-accent-secondary: #8b5c00;
+  --color-focus-ring: var(--color-accent);
+  --color-grid-major: #b9ada8;
+  --color-grid-minor: #ede5e1;
+  --color-axis: #63544d;
+  --color-function-curve: var(--color-accent);
+  --color-root-marker: var(--color-accent-secondary);
+  --color-success: #166138;
+  --color-warning: #755000;
+  --color-error: #a31545;
+  --color-overlay: #00000080;
+  --shadow-panel: 2px 0 5px #00000012;
+  --shadow-control: 0 1px 3px #00000018;
+  --shadow-dialog: 0 18px 70px #00000030;
+}
+
+:where(:root, [data-appearance-preview])[data-element="water"][data-mode="light"] {
+  --color-surface: #eff8ff;
+  --color-divider: #d0e1eb;
+  --color-accent: #075985;
+  --color-accent-hover: #064769;
+  --color-accent-soft: #e1f1fc;
+  --color-accent-secondary: #0e7490;
+  --color-border: #778791;
+  --color-grid-major: #a4b8c4;
+  --color-grid-minor: #e2edf3;
+  --color-axis: #425c6b;
+}
+:where(:root, [data-appearance-preview])[data-element="air"][data-mode="light"] {
+  --color-surface: #f7f4fc;
+  --color-divider: #ded7ec;
+  --color-accent: #6d28d9;
+  --color-accent-hover: #5920b3;
+  --color-accent-soft: #eee6fc;
+  --color-accent-secondary: #596a80;
+  --color-border: #87808e;
+  --color-grid-major: #b6a9c7;
+  --color-grid-minor: #eae4f3;
+  --color-axis: #5b4c6c;
+}
+:where(:root, [data-appearance-preview])[data-element="earth"][data-mode="light"] {
+  --color-surface: #f2f7ef;
+  --color-divider: #d7e2d1;
+  --color-accent: #166534;
+  --color-accent-hover: #104f28;
+  --color-accent-soft: #e3f0dd;
+  --color-accent-secondary: #806000;
+  --color-border: #7b8876;
+  --color-grid-major: #acb9a4;
+  --color-grid-minor: #e5ece1;
+  --color-axis: #4e6144;
+}
+
+/* Fire Dark also supplies the shared dark foregrounds and status colors. */
+:where(:root, [data-appearance-preview])[data-mode="dark"] {
+  color-scheme: dark;
+  --color-background: #000000;
+  --color-surface: #1b1210;
+  --color-surface-raised: #271e1a;
+  --color-text: #f5f1ed;
+  --color-text-muted: #c5bec9;
+  --color-border: #8d8080;
+  --color-divider: #483630;
+  --color-accent: #ff9b70;
+  --color-accent-hover: #ffb38f;
+  --color-on-accent: #21140d;
+  --color-accent-soft: #42251a;
+  --color-accent-secondary: #f3cd77;
+  --color-grid-major: #51413b;
+  --color-grid-minor: #241b17;
+  --color-axis: #baaaa0;
+  --color-success: #8fe0aa;
+  --color-warning: #f3d17a;
+  --color-error: #ff9bbd;
+  --color-overlay: #000000b3;
+  --shadow-panel: 2px 0 5px #00000050;
+  --shadow-control: 0 1px 4px #00000060;
+  --shadow-dialog: 0 18px 70px #000000b3;
+}
+:where(:root, [data-appearance-preview])[data-element="water"][data-mode="dark"] {
+  --color-surface: #0d171f;
+  --color-surface-raised: #172630;
+  --color-divider: #29414d;
+  --color-accent: #67ddf5;
+  --color-accent-hover: #98e9fa;
+  --color-accent-soft: #143440;
+  --color-accent-secondary: #b9d8f0;
+  --color-border: #758b98;
+  --color-grid-major: #344f5d;
+  --color-grid-minor: #15262f;
+  --color-axis: #9fbfcf;
+}
+:where(:root, [data-appearance-preview])[data-element="air"][data-mode="dark"] {
+  --color-surface: #17141e;
+  --color-surface-raised: #231e2e;
+  --color-divider: #3e354e;
+  --color-accent: #d8c5ff;
+  --color-accent-hover: #e8dcff;
+  --color-accent-soft: #352746;
+  --color-accent-secondary: #d7dfeb;
+  --color-border: #888094;
+  --color-grid-major: #493c59;
+  --color-grid-minor: #211929;
+  --color-axis: #b6a6ce;
+}
+:where(:root, [data-appearance-preview])[data-element="earth"][data-mode="dark"] {
+  --color-surface: #111a12;
+  --color-surface-raised: #1d2a1d;
+  --color-divider: #344b32;
+  --color-accent: #a5d68a;
+  --color-accent-hover: #bfe5aa;
+  --color-accent-soft: #263b20;
+  --color-accent-secondary: #e3c878;
+  --color-border: #83917b;
+  --color-grid-major: #405439;
+  --color-grid-minor: #1b2817;
+  --color-axis: #acc69f;
+}

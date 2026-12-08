@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="Secantadia — a workspace for exploring functions and finding roots with the Secant and Newton–Raphson methods.">
+    <title>Secantadia</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='assets/icons/secantadia.svg') }}">
+    <link rel="modulepreload" href="{{ url_for('static', filename='appearance/appearance-config.js') }}">
+    <link rel="modulepreload" href="{{ url_for('static', filename='appearance/appearance-service.js') }}">
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/main.css') }}"
+        >
+    <script type="module" blocking="render" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <noscript>Enable JavaScript to use the Secantadia workspace.</noscript>
+
+</body>
+</html>

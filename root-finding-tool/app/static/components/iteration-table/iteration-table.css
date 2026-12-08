@@ -1,0 +1,108 @@
+.iteration-table { 
+    min-width: 0; 
+    padding: var(--space-panel-y) var(--space-panel-x);
+}
+
+.iteration-table__empty { 
+    padding: 42px 12px; 
+    text-align: center; 
+    color: var(--color-text-muted);
+}
+
+.iteration-table__empty svg { 
+    width: 33px; 
+    height: 33px; 
+    stroke-width: 1.2; 
+}
+
+.iteration-table__empty h3 { 
+    font-size: 13px; 
+    font-weight: 500; 
+    color: var(--color-text);
+    margin: 18px 0 8px; 
+}
+
+.iteration-table__empty p { 
+    font-size: 12px; 
+    line-height: 1.8; 
+    margin: 0; 
+}
+
+.iteration-table__scroll { 
+    overflow: auto; 
+    max-width: 100%; 
+    max-height: 65dvh;
+    scrollbar-color: var(--color-border) var(--color-surface);
+}
+
+.iteration-table table { 
+    border-collapse: collapse; 
+    width: 100%; 
+    font-size: 11px; 
+    text-align: right; 
+    white-space: nowrap; 
+}
+
+.iteration-table caption { 
+    text-align: left; 
+    padding-bottom: 15px; 
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.iteration-table th { 
+    font-weight: 600; 
+    color: var(--color-text);
+    background: var(--color-surface);
+    text-align: center;
+}
+
+.iteration-table th, .iteration-table td { 
+    padding: var(--space-control-y) 9px;
+    border-bottom: 1px solid var(--color-divider); }
+
+.iteration-table__notice { margin: 0 0 16px; padding: 8px 10px; border-inline-start: 3px solid var(--color-accent); color: var(--color-accent); background: var(--color-accent-soft); font-size: 11px; line-height: 1.6; }
+
+.iteration-table td { 
+    font-family: Consolas, "Courier New", monospace; 
+    font-variant-numeric: tabular-nums; 
+}
+.iteration-table thead th { 
+    position: sticky; 
+    top: 0; 
+    z-index: 1; 
+}
+
+.iteration-table th:first-child, .iteration-table td:first-child { 
+    position: sticky; 
+    left: 0; text-align: 
+    center; box-shadow: inset -1px 0 var(--color-divider); 
+}
+
+.iteration-table td:first-child { 
+    background: var(--color-surface-raised); 
+}
+
+.iteration-table thead th:first-child { 
+    z-index: 2; 
+}
+
+.iteration-table td[data-boolean] { 
+    text-align: center; 
+    font-weight: 600; 
+}
+
+.iteration-table td[data-boolean="true"] { 
+    color: var(--color-success); 
+}
+
+.iteration-table td[data-boolean="false"] { 
+    color: var(--color-text-muted); 
+}
+
+.iteration-table__scroll-hint { 
+    margin: 10px 0 0; 
+    color: var(--color-text-muted); 
+    font-size: 10px; 
+    line-height: 1.6; 
+}

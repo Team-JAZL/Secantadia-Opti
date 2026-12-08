@@ -1,0 +1,121 @@
+.function-editor { 
+    padding: var(--space-panel-y) var(--space-panel-x);
+    background: var(--color-surface-raised);
+}
+
+.function-editor__heading { 
+    display: flex; 
+    align-items: center; 
+    gap: 9px; 
+    font-size: 12px; 
+    font-weight: 600; 
+    color: var(--color-text-muted);
+}
+
+.function-editor__dot { 
+    width: 9px; 
+    height: 9px; 
+    border-radius: 50%; 
+    background: var(--color-accent); 
+}
+
+.function-editor__notation { 
+    margin-left: auto; 
+    color: var(--color-accent); 
+    font: italic 18px Georgia, serif; 
+}
+
+.function-editor__input-wrap { 
+    display: flex; 
+    align-items: flex-start; 
+    gap: 12px; 
+    margin-top: 13px; 
+    padding: 14px 12px; 
+    min-height: 89px; 
+    border: 1px solid var(--color-border);
+    border-radius: 5px; 
+    background: var(--color-surface);
+}
+
+.function-editor__input-wrap:focus-within { 
+    border-color: var(--color-accent); 
+    box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+
+.function-editor__equals { 
+    color: var(--color-text-muted);
+    font-size: 20px; 
+    line-height: 1.5; 
+}
+
+.function-editor__input { 
+    min-width: 0; 
+    width: 100%; 
+    padding: 0; 
+    resize: vertical; 
+    max-height: 180px; 
+    min-height: 54px; 
+    border: 0; 
+    outline: 0; 
+    background: transparent; 
+    color: var(--color-text);
+    font: 18px/1.6 Consolas, "Courier New", monospace; }
+
+.function-editor__input::placeholder { 
+    color: var(--color-text-muted);
+    font-size: 16px; 
+}
+
+.function-editor__input:focus-visible {
+    outline: 0; 
+}
+
+.function-editor__help { 
+    margin: 12px 0 var(--space-section);
+    color: var(--color-text-muted);
+    font-size: 11px; 
+    line-height: 1.7; 
+}
+
+.function-editor__help code, .function-editor__syntax code { 
+    font: inherit; 
+    color: var(--color-text);
+}
+
+.function-editor__examples-label { 
+    color: var(--color-text-muted);
+    font-size: 10px; 
+    font-weight: 600; 
+    letter-spacing: 1px; 
+    text-transform: uppercase; 
+    margin: 0 0 11px; 
+}
+.function-editor__examples { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 6px; 
+}
+.function-editor__examples button { 
+    padding: 7px 9px; 
+    border: 1px solid var(--color-border);
+    border-radius: 4px; 
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font: 11px Consolas, monospace; 
+}
+.function-editor__examples button:hover { 
+    background: var(--color-accent-soft); 
+    border-color: var(--color-accent);
+}
+.function-editor__syntax { 
+    color: var(--color-text-muted);
+    font-size: 11px; 
+    line-height: 1.8; 
+    margin: 14px 0 0; 
+}
+.function-editor__error { 
+    color: var(--color-error);
+    font-size: 12px; 
+    line-height: 1.6; 
+    margin: 10px 0 0; 
+}
