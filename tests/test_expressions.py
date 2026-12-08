@@ -1,4 +1,4 @@
-"""Grammar, security, domain and workload regressions for the shared compiler."""
+# Grammar, security, domain and workload regressions for the shared compiler.
 from dataclasses import FrozenInstanceError
 import itertools
 import math
@@ -23,6 +23,7 @@ from app.services.expression_service import evaluate_expression, prepare_express
 
 
 class GrammarTests(unittest.TestCase):
+    # Verify reference examples and implicit products.
     def test_reference_examples_and_implicit_products(self):
         cases = (
             ("f(x)=2x²−3x+1", 2, 3), ("3(x+1)", 2, 9),
@@ -44,6 +45,7 @@ class GrammarTests(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertAlmostEqual(compile_expression(source)(x), expected)
 
+    # Verify supported normalization and original source.
     def test_supported_normalization_and_original_source(self):
         cases = (
             ("  f ( x ) = 2×x³ − 3·x ÷ 2  ", 2, 13),
@@ -59,6 +61,7 @@ class GrammarTests(unittest.TestCase):
                 self.assertNotIn("×", expression.canonical)
                 self.assertNotIn("−", expression.canonical)
 
+    # Verify canonical reparse preserves precedence and domain.
     def test_canonical_reparse_preserves_precedence_and_domain(self):
         for source in ("-x^2", "(-x)^2", "2^3^2", "2^-3", "2/3x", "1e-3*x",
                        "f(x)=2x²−3x+1", "2exp(x)", "ln(e)", "log(100)"):
@@ -72,6 +75,7 @@ class GrammarTests(unittest.TestCase):
         with self.assertRaises(ExpressionDomainError):
             compile_expression(hole.canonical)(1)
 
+    # Verify malformed or unsupported input is rejected.
     def test_malformed_or_unsupported_input_is_rejected(self):
         invalid = (
             "", " ", "f(x)=", "x+", "2**x", "sin()", "()", "2 3", "y+1", "x=2",
@@ -97,6 +101,7 @@ class GrammarTests(unittest.TestCase):
                 with self.assertRaises(ExpressionSyntaxError):
                     compile_expression(source)
 
+    # Verify error positions refer to raw input after normalization.
     def test_error_positions_refer_to_raw_input_after_normalization(self):
         for source, character in (("  f(x)= x² + @", "@"), (" y = 2×x + y", "y"), ("x²+z", "z")):
             with self.subTest(source=source):
@@ -110,6 +115,7 @@ class GrammarTests(unittest.TestCase):
 
 
 class DomainTests(unittest.TestCase):
+    # Verify valid syntax is independent of point domain.
     def test_valid_syntax_is_independent_of_point_domain(self):
         cases = (
             ("sqrt(x)", -1), ("ln(x)", 0), ("log(x)", -1),
@@ -131,6 +137,7 @@ class DomainTests(unittest.TestCase):
                                  ("0^2", 0, 0), ("sqrt(0)", 0, 0), ("exp(-1000)", 0, 0)):
             self.assertAlmostEqual(compile_expression(source)(x), value)
 
+    # Verify tan poles and nearby finite values.
     def test_tan_poles_and_nearby_finite_values(self):
         expression = compile_expression("tan(x)")
         for pole in (-3 * math.pi/2, -math.pi/2, math.pi/2, 3 * math.pi/2):
@@ -141,6 +148,7 @@ class DomainTests(unittest.TestCase):
         for x in (0, math.pi/4, math.pi/2 - 1e-8, math.pi/2 + 1e-8):
             self.assertEqual(expression(x), math.tan(x))
 
+    # Verify only finite numeric x even for constants.
     def test_only_finite_numeric_x_even_for_constants(self):
         for source in ("x", "0", "7"):
             expression = compile_expression(source)
@@ -150,6 +158,7 @@ class DomainTests(unittest.TestCase):
                         expression(x)
         self.assertEqual(compile_expression("x")(-0.125), -0.125)
 
+    # Verify solver underflow checks preserve ordinary evaluation.
     def test_solver_underflow_checks_preserve_ordinary_evaluation(self):
         for source in ("exp(-1000)", "1e-300*1e-300", "1e-300/1e300", "2^-2000", "1e-999"):
             with self.subTest(source=source):
@@ -165,18 +174,21 @@ class DomainTests(unittest.TestCase):
 
 
 class WorkloadAndAstTests(unittest.TestCase):
+    # Verify raw length is checked before trimming.
     def test_raw_length_is_checked_before_trimming(self):
         self.assertEqual(compile_expression("x" + " " * (EXPRESSION_LENGTH_CEILING - 1))(2), 2)
         for source in ("x" + " " * EXPRESSION_LENGTH_CEILING, " " * (EXPRESSION_LENGTH_CEILING + 1)):
             with self.assertRaises(ExpressionResourceError):
                 compile_expression(source)
 
+    # Verify token count includes implicit products.
     def test_token_count_includes_implicit_products(self):
         for source in ("+".join(["1"] * (EXPRESSION_TOKEN_CEILING // 2 + 1)), "2x " * 65):
             with self.assertRaises(ExpressionResourceError) as caught:
                 compile_expression(source)
             self.assertIn("tokens", caught.exception.reason)
 
+    # Verify parse nesting signs powers and ast depth are bounded.
     def test_parse_nesting_signs_powers_and_ast_depth_are_bounded(self):
         self.assertEqual(compile_expression("(" * 31 + "x" + ")" * 31)(2), 2)
         self.assertEqual(compile_expression("+".join(["x"] * 32))(1), 32)
@@ -186,6 +198,7 @@ class WorkloadAndAstTests(unittest.TestCase):
                 with self.assertRaises(ExpressionResourceError):
                     compile_expression(source)
 
+    # Verify ast validation rejects unapproved shapes and names.
     def test_ast_validation_rejects_unapproved_shapes_and_names(self):
         for node in (object(), Name("y"), Name("sin"), Name([]), Call([], Number(1.0)),
                      Unary([], Number(1.0)), Binary([], Number(1.0), Number(2.0)), Call("eval", Number(1.0)),
@@ -199,7 +212,6 @@ class WorkloadAndAstTests(unittest.TestCase):
             node = Unary("-", node)
         with self.assertRaises(ExpressionResourceError):
             validate_ast(node)
-        # A balanced tree exceeds the node cap without exceeding depth.
         node = Number(1.0)
         for _ in range(8):
             node = Binary("+", node, node)
@@ -207,6 +219,7 @@ class WorkloadAndAstTests(unittest.TestCase):
         with self.assertRaises(ExpressionResourceError):
             validate_ast(node)
 
+    # Verify compiled tree is immutable and reusable.
     def test_compiled_tree_is_immutable_and_reusable(self):
         parser = RestrictedExpressionParser()
         expression = parser.parse("exp(x)+x")
@@ -218,15 +231,15 @@ class WorkloadAndAstTests(unittest.TestCase):
             expression.ast.operator = "-"
         self.assertEqual(parser.parse("x^2")(3), 9)
 
+    # Verify direct construction validates before evaluation.
     def test_direct_construction_validates_before_evaluation(self):
         with self.assertRaises(ExpressionSyntaxError):
             CompiledFunction("unsupported", Name("open"))
         expression = CompiledFunction("negative literal base", Binary("^", Number(-2.0), Number(2.0)))
         self.assertEqual(compile_expression(expression.canonical)(0), expression(0))
 
+    # Verify foundation and compiler import orders.
     def test_foundation_and_compiler_import_orders(self):
-        # The guards/contracts/function protocols must also load in a fresh
-        # interpreter; unittest's import cache would otherwise mask cycles.
         for module in ("app.math_engine.contracts", "app.math_engine.numerical_guards",
                        "app.math_engine.expression_parser", "app.services.expression_service"):
             result = subprocess.run(
@@ -237,6 +250,7 @@ class WorkloadAndAstTests(unittest.TestCase):
 
 
 class ServiceTests(unittest.TestCase):
+    # Verify prepare once evaluate and sample with same compiled expression.
     def test_prepare_once_evaluate_and_sample_with_same_compiled_expression(self):
         with patch("app.services.expression_service.compile_expression", wraps=compile_expression) as compiler:
             expression = prepare_expression("sqrt(x)")
@@ -249,6 +263,7 @@ class ServiceTests(unittest.TestCase):
         self.assertIsNone(points[1].error_code)
         self.assertEqual([point.x for point in points], [-1, 0, 4])
 
+    # Verify domain errors match single evaluation and samples.
     def test_domain_errors_match_single_evaluation_and_samples(self):
         expression = prepare_expression("(x^2-1)/(x-1)")
         with self.assertRaises(ExpressionError) as caught:
@@ -258,6 +273,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(samples[1].error_code, caught.exception.code)
         self.assertEqual([sample.value for sample in samples], [1, None, 3])
 
+    # Verify sampling caps infinite iterables and invalid x.
     def test_sampling_caps_infinite_iterables_and_invalid_x(self):
         expression = prepare_expression("x")
         self.assertEqual(len(sample_expression(expression, range(SAMPLING_POINT_CEILING))), SAMPLING_POINT_CEILING)

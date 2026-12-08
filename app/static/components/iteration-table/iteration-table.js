@@ -1,6 +1,8 @@
+// Render method-supplied iteration rows with accessible overflow handling.
 import { icon } from "../../js/icons.js";
 import { formatValue } from "../../js/format-value.js";
 
+// Create iteration table.
 export function createIterationTable() {
   const element = document.createElement("section");
   element.className = "iteration-table";
@@ -9,10 +11,9 @@ export function createIterationTable() {
   const scroll = element.querySelector(".iteration-table__scroll");
   const hint = element.querySelector(".iteration-table__scroll-hint");
   let resetScrollPending = false;
+  // Expose horizontal overflow guidance when the iteration table needs it.
   function updateOverflow() {
     if (scroll.hidden || scroll.clientWidth === 0) { hint.hidden = true; return; }
-    // Results often arrive while this panel is hidden. Reset only once it has a
-    // layout box, so a new method does not reopen at the previous table's end.
     if (resetScrollPending) { scroll.scrollLeft = 0; scroll.scrollTop = 0; resetScrollPending = false; }
     hint.hidden = scroll.scrollWidth <= scroll.clientWidth;
   }
@@ -20,6 +21,7 @@ export function createIterationTable() {
   observer.observe(scroll);
   return {
     element,
+    // Measure the width required to display all iteration columns.
     getPreferredWidth() {
       if (scroll.hidden || scroll.clientWidth === 0) return 0;
       const table = scroll.querySelector("table");
@@ -30,6 +32,7 @@ export function createIterationTable() {
       const style = getComputedStyle(element);
       return Math.ceil(width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight));
     },
+    // Render the supplied columns and rows without recalculating solver values.
     setData(columns = [], rows = [], message = "", notice = "", emptyTitle = "No iterations yet") {
       empty.hidden = rows.length > 0;
       scroll.hidden = rows.length === 0;
@@ -69,6 +72,7 @@ export function createIterationTable() {
       resetScrollPending = rows.length > 0;
       updateOverflow();
     },
+    // Release the resources and state owned by this instance.
     destroy() { observer.disconnect(); element.remove(); },
   };
 }

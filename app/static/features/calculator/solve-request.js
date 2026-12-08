@@ -1,3 +1,4 @@
+// Copy only supported method parameters into public solver requests.
 import { METHODS } from "./method-config.js";
 
 // Keep adapter callers subject to the same public contract as generated controls.
@@ -7,6 +8,7 @@ export function createSolveRequest(payload) {
   if (typeof expression !== "string" || !expression.trim()) throw new Error("Enter a function before calculating.");
   if (!parameters || typeof parameters !== "object" || Array.isArray(parameters)) throw new Error("Solver parameters must be an object.");
   const fields = METHODS[method].fields;
+  // Check entries against the required condition.
   if (Object.keys(payload).some(key => !["expression", "method", "parameters"].includes(key)) || Object.keys(parameters).some(key => !fields.includes(key))) {
     throw new Error("Only method-specific initial guesses and tolerance are accepted; client iteration limits are not supported.");
   }

@@ -1,3 +1,4 @@
+// Compose workspace components and manage panel layout and resizing.
 import { createAppHeader } from "../../components/app-header/app-header.js";
 import { createNavigationRail } from "../../components/navigation-rail/navigation-rail.js";
 import { createFunctionEditor } from "../../components/function-editor/function-editor.js";
@@ -13,6 +14,7 @@ import { createAppearanceService } from "../../appearance/appearance-service.js"
 import { createAppearanceSettings } from "../../components/appearance-settings/appearance-settings.js";
 import { icon } from "../../js/icons.js";
 
+// Mount workspace.
 export function mountWorkspace(container, { api = createApi(), appearance } = {}) {
   if (!container) throw new Error("Secantadia needs a mount container.");
   const events = new AbortController();
@@ -72,11 +74,13 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   let resizeFrame = 0;
   let pendingWidth;
 
+  // Apply preferences.
   function applyPreferences(preferences) {
     element.dataset.panelPosition = preferences.panelPosition;
     element.dataset.density = preferences.density;
   }
 
+  // Set layout.
   function setLayout(next) {
     if (next.panelCollapsed && !lastPanelCollapsed && panel.contains(document.activeElement)) element.querySelector(".app-header__menu").focus();
     if (!next.keyboardVisible && lastKeyboardVisible && keyboardRegion.contains(document.activeElement)) element.querySelector(".app-header__keyboard").focus();
@@ -90,6 +94,7 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     panel.hidden = next.panelCollapsed;
     keyboardRegion.hidden = !next.keyboardVisible;
     if (lastActivePanel !== next.activePanel) {
+      // Check entries against the required condition.
       const moveFocus = views.some(view => !view.hidden && view.contains(document.activeElement));
       for (const view of views) view.hidden = view.dataset.panel !== next.activePanel;
       panelHeading.textContent = panelNames[next.activePanel];
@@ -103,7 +108,9 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     resizeHandle.setAttribute("aria-valuenow", String(Math.round(panel.hidden ? (next.activePanel === "iterations" ? next.iterationPanelWidth : next.panelWidth) : panel.getBoundingClientRect().width)));
   }
   element.querySelector(".workspace__panel-close").addEventListener("click", actions.togglePanel, { signal: events.signal });
+  // Handle the click event and update local component state.
   element.querySelector(".workspace__open-solver").addEventListener("click", () => actions.navigate("solver"), { signal: events.signal });
+  // Get panel width range.
   function getPanelWidthRange() {
     if (state.get().activePanel === "iterations") {
       const max = Math.max(280, element.clientWidth - 72);
@@ -111,10 +118,12 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     }
     return { min: 280, max: Math.max(280, Math.min(520, element.clientWidth - 300, element.clientWidth * .45)) };
   }
+  // Clamp width.
   function clampWidth(value) {
     const { min, max } = getPanelWidthRange();
     return Math.max(min, Math.min(max, value));
   }
+  // Handle the pointerdown event and update local component state.
   resizeHandle.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
     resizeDrag = { x: event.clientX, width: panel.getBoundingClientRect().width, direction: element.dataset.panelPosition === "right" ? -1 : 1 };
@@ -122,13 +131,17 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
     element.classList.add("workspace--resizing");
     event.preventDefault();
   }, { signal: events.signal });
+  // Handle the pointermove event and update local component state.
   resizeHandle.addEventListener("pointermove", event => {
     if (!resizeDrag) return;
     pendingWidth = Math.round(clampWidth(resizeDrag.width + (event.clientX - resizeDrag.x) * resizeDrag.direction));
+    // Run the callback for this operation.
     if (!resizeFrame) resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; actions.resizePanel(pendingWidth); });
   }, { signal: events.signal });
+  // Stop resize.
   const stopResize = () => { resizeDrag = null; element.classList.remove("workspace--resizing"); };
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) resizeHandle.addEventListener(event, stopResize, { signal: events.signal });
+  // Handle the keydown event and update local component state.
   resizeHandle.addEventListener("keydown", event => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
@@ -139,6 +152,7 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   }, { signal: events.signal });
   container.append(element);
   controller.connect({ header, navigation, editor, solver, graph, keyboard, summary, table, settings, setLayout, applyPreferences });
+  // Run the callback for this operation.
   return () => {
     controller.destroy();
     events.abort();

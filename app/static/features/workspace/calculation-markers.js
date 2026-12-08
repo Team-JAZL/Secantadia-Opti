@@ -1,10 +1,13 @@
+// Map a calculation snapshot to initial, root or last-estimate graph markers.
 import { residualAssessment } from "../calculator/residual-diagnostics.js";
 
 // Coordinates come only from the committed backend snapshot, never a JS evaluator.
 export function createCalculationMarkers(calculation) {
   if (calculation.status !== "success" || calculation.source === "sample" || !calculation.result) return [];
   const { result } = calculation;
+  // Format.
   const format = value => Number(value.toPrecision(7)).toString();
+  // Map each input to its presentation value.
   const markers = (result.initialPoints || []).map(point => ({
     ...point,
     label: `${point.role === "x1" ? "x₁" : "x₀"} (${format(point.x)}, ${format(point.y)})`,

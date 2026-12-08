@@ -1,3 +1,4 @@
+// Define supported appearance values, defaults and preference validation.
 export const APPEARANCE_VERSION = 1;
 export const APPEARANCE_STORAGE_KEY = "secantadia.appearance.v1";
 export const ELEMENTS = Object.freeze([
@@ -19,9 +20,13 @@ export const DENSITIES = Object.freeze([
   Object.freeze({ value: "compact", label: "Compact" }),
 ]);
 export const PREFERENCE_SCHEMA = Object.freeze({
+  // Map each input to its presentation value.
   element: Object.freeze(ELEMENTS.map(option => option.value)),
+  // Map each input to its presentation value.
   mode: Object.freeze(MODES.map(option => option.value)),
+  // Map each input to its presentation value.
   panelPosition: Object.freeze(PANEL_POSITIONS.map(option => option.value)),
+  // Map each input to its presentation value.
   density: Object.freeze(DENSITIES.map(option => option.value)),
 });
 export const DEFAULT_PREFERENCES = Object.freeze({
@@ -29,12 +34,12 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   panelPosition: "left", density: "comfortable",
 });
 
+// Get default preferences.
 export function getDefaultPreferences(systemMode = "light") {
   return Object.freeze({ ...DEFAULT_PREFERENCES, mode: systemMode === "dark" ? "dark" : "light" });
 }
 
-// Invalid fields recover independently; unknown keys and schema versions do not
-// enter application state. Also used for partial updates and stored JSON.
+// Invalid fields recover independently; unknown keys and schema versions do not enter application state. Also used for partial updates and stored JSON.
 export function validatePreferences(value, defaults = DEFAULT_PREFERENCES) {
   if (!value || typeof value !== "object" || Array.isArray(value) || (value.version != null && value.version !== APPEARANCE_VERSION)) return Object.freeze({ ...defaults });
   const validated = { version: APPEARANCE_VERSION };

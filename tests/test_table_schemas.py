@@ -1,7 +1,4 @@
-"""Lock the spreadsheet schemas before changing solver controls.
-
-Run without a server: python -m unittest discover -s tests -p "test_*.py"
-"""
+# Lock the spreadsheet schemas before changing solver controls.
 from pathlib import Path
 import re
 import unittest
@@ -23,6 +20,7 @@ EXPECTED_COLUMNS = {
 
 
 class TableSchemaTests(unittest.TestCase):
+    # Verify exact method keys labels and order.
     def test_exact_method_keys_labels_and_order(self):
         source = CONFIG.read_text(encoding="utf-8")
         for method, expected in EXPECTED_COLUMNS.items():

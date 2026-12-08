@@ -1,4 +1,4 @@
-"""Finite real evaluation of validated nodes, without dynamic code execution."""
+# Finite real evaluation of validated nodes, without dynamic code execution.
 from dataclasses import dataclass, field
 import math
 
@@ -8,10 +8,10 @@ from .expression_symbols import CONSTANTS, FUNCTIONS
 from .numerical_guards import finite_real_input, finite_real_result as _finite
 
 
-# Radians. Treat this absolute cosine band around tan poles as outside the domain.
 TAN_POLE_COSINE_TOLERANCE = 1e-12
 
 
+# Evaluate this value through the checked finite real path.
 def _evaluate(node: Node, x: float, *, reject_underflow: bool = False) -> float:
     if isinstance(node, Number):
         return node.value
@@ -57,7 +57,6 @@ def _evaluate(node: Node, x: float, *, reject_underflow: bool = False) -> float:
         except (ValueError, OverflowError) as error:
             raise ExpressionDomainError(f"{node.name} is outside the finite real domain at this x.") from error
         return _finite(result, reject_zero=reject_underflow and node.name == "exp")
-    # Construction validates every node; retain a structured failure if misused.
     raise ExpressionDomainError("The compiled expression contains an unsupported node.")
 
 
@@ -68,19 +67,17 @@ class CompiledFunction:
     has_underflowed_literal: bool = False
     canonical: str = field(init=False)
 
+    # Validate immutable result invariants after construction.
     def __post_init__(self) -> None:
         validate_ast(self.ast)
         object.__setattr__(self, "canonical", render_canonical(self.ast))
 
+    # Evaluate the prepared expression at a finite real input.
     def __call__(self, x: float, /) -> float:
         return _evaluate(self.ast, finite_real_input(x))
 
+    # Reuse the AST while refusing detectable underflow as a root shortcut.
     def evaluate_for_solver(self, x: float, /) -> float:
-        """Reuse the AST while refusing detectable underflow as a root shortcut.
-
-        Ordinary evaluation and point sampling retain their established float
-        behavior. This checked path evaluates once, with no reparse or probing.
-        """
         value = finite_real_input(x)
         if self.has_underflowed_literal:
             raise ExpressionUnderflowError("A nonzero number literal underflowed to zero; an exact root cannot be established.")

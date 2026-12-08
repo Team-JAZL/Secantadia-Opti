@@ -1,9 +1,4 @@
-"""Small bounded AST constructors used only by the symbolic compiler.
-
-Neutral/zero factors are reduced for readable output and polynomial values at
-zero. The derivative evaluator retains the original domain and rule guards,
-so these reductions cannot make a forbidden input valid.
-"""
+# Small bounded AST constructors used only by the symbolic compiler.
 from .expression_ast import Binary, Call, Node, Number, Unary, validate_ast
 
 
@@ -11,17 +6,18 @@ ZERO = Number(0.0)
 ONE = Number(1.0)
 
 
+# Recognize an AST numeric literal with the requested value.
 def is_number(node: Node, value: float) -> bool:
     return isinstance(node, Number) and node.value == value
 
 
+# Validate each constructed derivative subtree before further growth.
 def bounded(node: Node) -> Node:
-    # Check intermediate trees as well as the final output to prevent growth
-    # before validation, even when later simplification would discard a term.
     validate_ast(node)
     return node
 
 
+# Build a bounded negation while reducing literal and double negatives.
 def negate(node: Node) -> Node:
     if isinstance(node, Number):
         return Number(-node.value)
@@ -30,6 +26,7 @@ def negate(node: Node) -> Node:
     return bounded(Unary("-", node))
 
 
+# Build a bounded sum and remove neutral zero operands.
 def add(left: Node, right: Node) -> Node:
     if is_number(left, 0):
         return right
@@ -38,6 +35,7 @@ def add(left: Node, right: Node) -> Node:
     return bounded(Binary("+", left, right))
 
 
+# Build a bounded difference and remove a neutral zero operand.
 def subtract(left: Node, right: Node) -> Node:
     if is_number(right, 0):
         return left
@@ -46,6 +44,7 @@ def subtract(left: Node, right: Node) -> Node:
     return bounded(Binary("-", left, right))
 
 
+# Build a bounded product with controlled neutral-factor reductions.
 def multiply(left: Node, right: Node) -> Node:
     if is_number(left, 0) or is_number(right, 0):
         return ZERO
@@ -56,6 +55,7 @@ def multiply(left: Node, right: Node) -> Node:
     return bounded(Binary("*", left, right))
 
 
+# Build a bounded quotient with controlled literal reductions.
 def divide(left: Node, right: Node) -> Node:
     if is_number(left, 0):
         return ZERO
@@ -64,6 +64,7 @@ def divide(left: Node, right: Node) -> Node:
     return bounded(Binary("/", left, right))
 
 
+# Build a bounded power with the supported exponent reductions.
 def power(base: Node, exponent: Node) -> Node:
     if is_number(exponent, 0):
         return ONE
@@ -72,5 +73,6 @@ def power(base: Node, exponent: Node) -> Node:
     return bounded(Binary("^", base, exponent))
 
 
+# Build a bounded call to an allowlisted mathematical function.
 def call(name: str, argument: Node) -> Node:
     return bounded(Call(name, argument))

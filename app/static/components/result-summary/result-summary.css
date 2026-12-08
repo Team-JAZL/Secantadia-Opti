@@ -1,3 +1,4 @@
+/* Style result summary surfaces, layout and interactive states. */
 .result-summary { 
     padding: var(--space-panel-y) var(--space-panel-x);
     border-top: 1px solid var(--color-divider);

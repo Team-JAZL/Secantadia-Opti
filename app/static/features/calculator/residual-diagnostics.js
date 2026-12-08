@@ -6,6 +6,7 @@ export function residualAssessment(result) {
   return quality?.below_tolerance ?? null;
 }
 
+// Residual warning message.
 export function residualWarningMessage(result) {
   const message = result.residualQuality?.satisfactory !== undefined
     ? "Residual warning: |f(root)| remains large compared with the initial function values."

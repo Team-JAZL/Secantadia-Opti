@@ -1,4 +1,4 @@
-"""Immutable mathematical nodes, recursive validation and canonical rendering."""
+# Immutable mathematical nodes, recursive validation and canonical rendering.
 from dataclasses import dataclass
 from math import isfinite
 from typing import Union
@@ -40,10 +40,11 @@ class Call:
 Node = Union[Number, Name, Unary, Binary, Call]
 
 
+# Check every node before evaluation; no simplification removes domain holes.
 def validate_ast(root: Node) -> None:
-    """Check every node before evaluation; no simplification removes domain holes."""
     count = 0
 
+    # Validate this node and recursively enforce the AST workload policy.
     def visit(node: Node, depth: int) -> None:
         nonlocal count
         count += 1
@@ -70,8 +71,8 @@ def validate_ast(root: Node) -> None:
     visit(root, 1)
 
 
+# Render a validated tree with explicit products and unambiguous grouping.
 def render_canonical(node: Node) -> str:
-    """Render a validated tree with explicit products and unambiguous grouping."""
     if isinstance(node, Number):
         text = repr(node.value).removesuffix(".0")
         return f"({text})" if text.startswith("-") else text

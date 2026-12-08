@@ -1,3 +1,4 @@
+// Render the Cartesian plane, sampled curves and interactive graph navigation.
 import { icon } from "../../js/icons.js";
 import { readGraphTheme } from "./graph-theme.js";
 import { drawMarkers, renderMarkerLegend } from "./graph-markers.js";
@@ -6,6 +7,7 @@ const INITIAL_SCALE = 50;
 const MIN_SCALE = 1e-6;
 const MAX_SCALE = 800;
 
+// Create function graph.
 export function createFunctionGraph({ onViewportChange } = {}) {
   const events = new AbortController();
   const element = document.createElement("section");
@@ -39,23 +41,30 @@ export function createFunctionGraph({ onViewportChange } = {}) {
   let destroyed = false;
   let theme = null;
 
+  // Derive equal-scale graph bounds from a center and pixel scale.
   function viewportAt(centerX, centerY, scale) {
     return { xMin: centerX - width / (2 * scale), xMax: centerX + width / (2 * scale), yMin: centerY - height / (2 * scale), yMax: centerY + height / (2 * scale) };
   }
 
+  // Read the horizontal pixel scale or use the initial graph scale.
   const scaleOf = () => bounds && width ? width / (bounds.xMax - bounds.xMin) : INITIAL_SCALE;
+  // Read the current graph center or the origin before initialization.
   const centerOf = () => bounds ? { x: (bounds.xMin + bounds.xMax) / 2, y: (bounds.yMin + bounds.yMax) / 2 } : { x: 0, y: 0 };
 
+  // Coalesce graph redraws into one pending animation frame.
   function scheduleDraw() {
+    // Run the callback for this operation.
     if (!frame && !destroyed) frame = requestAnimationFrame(() => { frame = 0; draw(); });
   }
 
+  // Publish graph bounds and schedule their rendering.
   function commit(nextBounds, source = "interaction") {
     bounds = nextBounds;
     onViewportChange?.({ ...bounds }, { source });
     scheduleDraw();
   }
 
+  // Resize the canvas while preserving graph center and axis scale.
   function resize(source = "resize") {
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -71,6 +80,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     commit(viewportAt(center.x, center.y, scale), source);
   }
 
+  // Change graph scale around the supplied screen anchor.
   function zoom(factor, anchorX = width / 2, anchorY = height / 2) {
     if (!bounds) return;
     const oldScale = scaleOf();
@@ -83,11 +93,15 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     if (Number.isFinite(center.x + center.y)) commit(viewportAt(nextX, nextY, nextScale));
   }
 
+  // Restore the original graph center and pixel scale.
   function resetView() { if (width && height) commit(viewportAt(0, 0, INITIAL_SCALE)); }
 
+  // Fit finite calculation markers into the visible graph bounds.
   function fitMarkers() {
+    // Keep entries that satisfy the required condition.
     const points = markers.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
     if (!points.length || width <= 80 || height <= 80) return;
+    // Map each input to its presentation value.
     const xs = points.map(point => point.x), ys = points.map(point => point.y);
     const xMin = Math.min(...xs), xMax = Math.max(...xs), yMin = Math.min(...ys), yMax = Math.max(...ys);
     const scale = Math.max(MIN_SCALE, Math.min(INITIAL_SCALE, (width - 80) / Math.max(1, xMax - xMin), (height - 80) / Math.max(1, yMax - yMin)));
@@ -95,6 +109,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     if (Object.values(next).every(Number.isFinite) && next.xMin < next.xMax && next.yMin < next.yMax) commit(next);
   }
 
+  // Choose readable grid spacing while tolerating inverse-zoom rounding.
   function majorStep(scale) {
     const target = 50 / scale;
     const power = 10 ** Math.floor(Math.log10(target));
@@ -102,6 +117,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     return [1, 2, 5, 10].map(value => value * power).find(value => value >= target * (1 - 1e-10));
   }
   
+  // Paint the grid, axes, sampled curves and markers in graph coordinates.
   function draw() {
     if (!context || !bounds || !width || !height) return;
     theme ||= readGraphTheme(element);
@@ -111,11 +127,14 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, width, height);
     const scale = scaleOf();
+    // To x.
     const toX = x => (x - bounds.xMin) * scale;
+    // To y.
     const toY = y => (bounds.yMax - y) * scale;
     const major = majorStep(scale);
     const minor = major / 5;
 
+    // Draw one grid level with the supplied spacing and semantic color.
     function grid(step, color) {
       ctx.beginPath();
       ctx.strokeStyle = color;
@@ -150,6 +169,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     ctx.font = '11px "Segoe UI", Arial, sans-serif';
     const tickY = Math.min(height - 10, Math.max(15, axisY + 16));
     const tickX = Math.min(width - 13, Math.max(28, axisX - 8));
+    // Format.
     const format = value => {
       const number = Number(value.toPrecision(8));
       return String(number).replace("-", "−");
@@ -179,7 +199,6 @@ export function createFunctionGraph({ onViewportChange } = {}) {
         if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) { previous = null; continue; }
         const x = toX(point.x);
         const y = toY(point.y);
-        // Explicit null samples break paths; large screen jumps also remain gaps.
         if (!previous || Math.abs(y - previous.y) > height * 2) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
         previous = { x, y };
@@ -189,15 +208,19 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     drawMarkers(ctx, markers, { toX, toY, width, height }, theme);
     ctx.restore();
   }
+  // Handle the click event and update local component state.
   element.querySelector("[data-action='in']").addEventListener("click", () => zoom(1.25), { signal: events.signal });
+  // Handle the click event and update local component state.
   element.querySelector("[data-action='out']").addEventListener("click", () => zoom(.8), { signal: events.signal });
   element.querySelector("[data-action='reset']").addEventListener("click", resetView, { signal: events.signal });
   fitButton.addEventListener("click", fitMarkers, { signal: events.signal });
+  // Handle the wheel event and update local component state.
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     const rect = canvas.getBoundingClientRect();
     zoom(Math.exp(-Math.max(-100, Math.min(100, event.deltaY)) * .003), event.clientX - rect.left, event.clientY - rect.top);
   }, { passive: false, signal: events.signal });
+  // Handle the pointerdown event and update local component state.
   canvas.addEventListener("pointerdown", event => {
     if (event.button !== 0 || !bounds) return;
     canvas.focus({ preventScroll: true });
@@ -205,12 +228,15 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add("function-graph__canvas--dragging");
   }, { signal: events.signal });
+  // Handle the pointermove event and update local component state.
   canvas.addEventListener("pointermove", event => {
     if (!drag || drag.id !== event.pointerId) return;
     commit(viewportAt(drag.center.x - (event.clientX - drag.x) / drag.scale, drag.center.y + (event.clientY - drag.y) / drag.scale, drag.scale));
   }, { signal: events.signal });
+  // Stop drag.
   const stopDrag = () => { drag = null; canvas.classList.remove("function-graph__canvas--dragging"); };
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(event, stopDrag, { signal: events.signal });
+  // Handle the keydown event and update local component state.
   canvas.addEventListener("keydown", event => {
     if (!bounds) return;
     if (["+", "="].includes(event.key)) zoom(1.25);
@@ -223,15 +249,22 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     } else return;
     event.preventDefault();
   }, { signal: events.signal });
+  // Run the callback for this operation.
   const observer = new ResizeObserver(() => resize());
   observer.observe(element);
+  // Handle the resize event and update local component state.
   window.addEventListener("resize", () => resize("window-resize"), { signal: events.signal });
   return {
     element,
+    // Reload canvas palette tokens and redraw cached curves and markers.
     refreshAppearance() { theme = readGraphTheme(element); renderMarkerLegend(legend, markers, theme); scheduleDraw(); },
+    // Get viewport.
     getViewport: () => bounds ? { ...bounds } : null,
+    // Accept finite ordered bounds while retaining equal axis scale.
     setViewport(nextBounds) {
+      // Check entries against the required condition.
       if (!nextBounds || !["xMin", "xMax", "yMin", "yMax"].every(key => Number.isFinite(nextBounds[key])) || nextBounds.xMax <= nextBounds.xMin || nextBounds.yMax <= nextBounds.yMin) return;
+      // Check entries against the required condition.
       if (bounds && Object.keys(nextBounds).every(key => nextBounds[key] === bounds[key])) return;
       const centerX = (nextBounds.xMin + nextBounds.xMax) / 2;
       const centerY = (nextBounds.yMin + nextBounds.yMax) / 2;
@@ -239,7 +272,9 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       bounds = viewportAt(centerX, centerY, scale);
       scheduleDraw();
     },
+    // Replace sampled curve data and schedule a redraw.
     setSeries(nextSeries = []) { series = nextSeries; scheduleDraw(); },
+    // Replace semantic graph markers and refresh their legend.
     setMarkers(nextMarkers = []) {
       markers = nextMarkers;
       theme ||= readGraphTheme(element);
@@ -247,6 +282,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
       fitButton.hidden = markers.length === 0;
       scheduleDraw();
     },
+    // Update the graph status message and its visibility.
     setStatus(message = "") {
       status.replaceChildren();
       const dot = document.createElement("span");
@@ -255,6 +291,7 @@ export function createFunctionGraph({ onViewportChange } = {}) {
     },
     resetView,
     fitMarkers,
+    // Release the resources and state owned by this instance.
     destroy() { destroyed = true; events.abort(); observer.disconnect(); cancelAnimationFrame(frame); element.remove(); },
   };
 }

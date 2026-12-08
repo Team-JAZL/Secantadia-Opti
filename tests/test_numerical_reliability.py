@@ -1,4 +1,4 @@
-"""Phase 09 acceptance checks across arithmetic, solver and HTTP boundaries."""
+# Phase 09 acceptance checks across arithmetic, solver and HTTP boundaries.
 from dataclasses import asdict
 import json
 import math
@@ -17,9 +17,11 @@ from test_calculation_api import payload
 
 
 class ReliabilityApiTests(unittest.TestCase):
+    # Prepare isolated fixtures for each regression.
     def setUp(self):
         self.client = create_app().test_client()
 
+    # Calculate.
     def calculate(self, **kwargs):
         response = self.client.post("/api/solve", json=payload(**kwargs))
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
@@ -45,6 +47,7 @@ class ReliabilityApiTests(unittest.TestCase):
             self.assertIsNone(result["absoluteStep"])
         return result
 
+    # Verify required abnormal cases never claim convergence.
     def test_required_abnormal_cases_never_claim_convergence(self):
         cases = [
             ("newton", "x^2+1", 0, 1, "zero_derivative", "different initial guess"),
@@ -70,6 +73,7 @@ class ReliabilityApiTests(unittest.TestCase):
                 self.assertIn(message, result["stoppingReason"])
                 self.assertEqual(result["iterations"], 2 if code == "cycle" else 0)
 
+    # Verify loose step tolerance warns at every equation scale.
     def test_loose_step_tolerance_warns_at_every_equation_scale(self):
         for method in ("secant", "newton"):
             ratios = []
@@ -89,6 +93,7 @@ class ReliabilityApiTests(unittest.TestCase):
             for ratio in ratios:
                 self.assertAlmostEqual(ratio, .25 if method == "newton" else 1/9)
 
+    # Verify large raw residual can pass the scale aware diagnostic.
     def test_large_raw_residual_can_pass_the_scale_aware_diagnostic(self):
         for method in ("secant", "newton"):
             result = self.calculate(source="1e200*(x^2-2)", method=method)
@@ -97,6 +102,7 @@ class ReliabilityApiTests(unittest.TestCase):
             self.assertTrue(result["residualQuality"]["satisfactory"])
             self.assertFalse(result["residualWarning"])
 
+    # Verify internal safety abort preserves partial trace for both methods.
     def test_internal_safety_abort_preserves_partial_trace_for_both_methods(self):
         for method in ("secant", "newton"):
             target = f"methods.{'secant' if method == 'secant' else 'newton_raphson'}.SolveGuard"
@@ -110,18 +116,18 @@ class ReliabilityApiTests(unittest.TestCase):
             self.assertIn("convergence was not established", result["stoppingReason"])
             self.assertNotIn("increase", result["stoppingReason"])
 
+    # Verify derivative work abort is also a safety limit.
     def test_derivative_work_abort_is_also_a_safety_limit(self):
         result = self.calculate(source="tan(" * 24 + "x" + ")" * 24 + "+1", method="newton", x0=0)
         self.assertEqual(result["stopCode"], "safety_limit")
         self.assertFalse(result["converged"])
         self.assertEqual((result["root"], result["functionValue"], result["rows"]), (0, 1, []))
 
+    # Verify long run and unrounded strict step boundary.
     def test_long_run_and_unrounded_strict_step_boundary(self):
         long = self.calculate(source="x^2", method="newton", tolerance=1e-20)
         self.assertEqual((long["stopCode"], long["iterations"], long["root"]), ("tolerance", 67, 2**-67))
         for method in ("secant", "newton"):
-            # Newton's first x^2-2 step is 0.5. The Secant line through
-            # (0, -1), (1, 1) for x^2+x-1 also intercepts at exactly 0.5.
             boundary = self.calculate(source="x^2-2" if method == "newton" else "x^2+x-1",
                                       method=method, x0=2 if method == "newton" else 0, x1=1, tolerance=.5)
             self.assertEqual(boundary["rows"][0]["error"], .5)
@@ -131,6 +137,7 @@ class ReliabilityApiTests(unittest.TestCase):
             self.assertEqual(exact["stopCode"], "exact_zero")
             self.assertFalse(exact["rows"][0]["withinTolerance"])
 
+    # Verify derivative underflow is not misreported as a zero slope.
     def test_derivative_underflow_is_not_misreported_as_a_zero_slope(self):
         result = self.calculate(source="1+cos(1e-200*x)", method="newton", x0=1e-100)
         self.assertEqual(result["stopCode"], "derivative_domain_error")
@@ -140,6 +147,7 @@ class ReliabilityApiTests(unittest.TestCase):
 
 
 class ReliabilityArithmeticTests(unittest.TestCase):
+    # Verify warning threshold is strict and independent of step tolerance.
     def test_warning_threshold_is_strict_and_independent_of_step_tolerance(self):
         threshold = RESIDUAL_RELATIVE_WARNING_THRESHOLD
         for tolerance in (1e-30, 1):
@@ -155,7 +163,9 @@ class ReliabilityArithmeticTests(unittest.TestCase):
         self.assertIsNone(overflow.relative_residual)
         json.dumps(asdict(overflow), allow_nan=False)
 
+    # Verify quotient underflow aborts before creating a stagnant row.
     def test_quotient_underflow_aborts_before_creating_a_stagnant_row(self):
+        # Supply an independent numerical callable for this case.
         result = solve_newton(lambda x: 1e-300, lambda x: 1e300, x0=1, tolerance=1e-6)
         self.assertEqual(result.stop_code, StopCode.INVALID_UPDATE)
         self.assertFalse(result.converged)
@@ -163,6 +173,7 @@ class ReliabilityArithmeticTests(unittest.TestCase):
         self.assertEqual((result.approximation, result.function_value, result.trace), (1, 1e-300, ()))
         json.dumps(asdict(result), allow_nan=False)
 
+    # Verify checked derivative preserves ordinary evaluation and original domain.
     def test_checked_derivative_preserves_ordinary_evaluation_and_original_domain(self):
         derivative = prepare_derivative(prepare_expression("1+cos(1e-200*x)"))
         self.assertEqual(derivative(1e-100), 0)

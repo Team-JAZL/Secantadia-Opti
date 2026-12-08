@@ -1,9 +1,9 @@
+// Validate complete decimal inputs and positive finite step tolerance.
 import { METHODS } from "./method-config.js";
 
-// Whole signed decimal/scientific strings only; Number() also accepts hex,
-// binary and whitespace, which are not part of the public numeric notation.
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
+// Validate parameters.
 export function validateParameters(method, parameters) {
   const errors = {};
   const values = {};

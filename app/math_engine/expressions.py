@@ -1,9 +1,4 @@
-"""Shared expression API: compile once, then reuse for solves and point samples.
-
-The compiler uses a restricted grammar and structured expression errors. Its
-callable accepts finite real x and returns a finite signed real value or raises
-ExpressionDomainError. Importing solver protocols does not initialize a parser.
-"""
+# Shared expression API: compile once, then reuse for solves and point samples.
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -11,29 +6,32 @@ if TYPE_CHECKING:
 
 
 class RealFunction(Protocol):
+    # Evaluate a prepared function at a finite real input.
     def __call__(self, x: float, /) -> float: ...
 
 
 class CompiledExpression(RealFunction, Protocol):
-    """Raw source, canonical notation and validated immutable tree stay separate."""
 
+    # Return the unchanged source expression text.
     @property
     def source(self) -> str: ...
 
+    # Return the canonical mathematical representation.
     @property
     def canonical(self) -> str: ...
 
+    # Expose the validated immutable expression tree.
     @property
     def ast(self) -> "Node": ...
 
 
 class ExpressionParser(Protocol):
+    # Parse one complete expression using the restricted mathematical grammar.
     def parse(self, source: str, /) -> CompiledExpression: ...
 
 
+# Compile source text through the shared restricted parser entry point.
 def compile_expression(source: str) -> CompiledExpression:
-    # Keep the foundation contracts independent of compiler initialization:
-    # numerical_guards also uses solver contracts that refer to RealFunction.
     from .expression_parser import RestrictedExpressionParser
 
     return RestrictedExpressionParser().parse(source)

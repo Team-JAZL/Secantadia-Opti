@@ -1,4 +1,4 @@
-"""Structured failures to be shared by parsing, both solvers and sampling."""
+# Structured failures to be shared by parsing, both solvers and sampling.
 from enum import Enum
 
 
@@ -12,6 +12,7 @@ class ExpressionErrorCode(str, Enum):
 
 
 class ExpressionError(ValueError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, code: ExpressionErrorCode, reason: str, *, position: int | None = None):
         super().__init__(reason)
         self.code = code
@@ -20,38 +21,44 @@ class ExpressionError(ValueError):
 
 
 class ExpressionSyntaxError(ExpressionError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str, *, position: int | None = None):
         super().__init__(ExpressionErrorCode.SYNTAX, reason, position=position)
 
 
 class ExpressionDomainError(ExpressionError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.DOMAIN, reason)
 
 
 class ExpressionUnderflowError(ExpressionDomainError):
-    """A detectable nonzero value rounded to zero during solver evaluation."""
+    pass
 
 
 class ExpressionResourceError(ExpressionError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.RESOURCE, reason)
 
 
 class DerivativeError(ExpressionError):
-    """A symbolic rule or derivative evaluation cannot supply a real value."""
+    pass
 
 
 class DerivativeDomainError(DerivativeError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.DERIVATIVE_DOMAIN, reason)
 
 
 class NondifferentiableError(DerivativeError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.NONDIFFERENTIABLE, reason)
 
 
 class UnsupportedDerivativeError(DerivativeError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.UNSUPPORTED_DERIVATIVE, reason)

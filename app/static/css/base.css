@@ -1,3 +1,4 @@
+/* Style base surfaces, layout and interactive states. */
 *, *::before, *::after { 
   box-sizing: border-box; 
 }
@@ -58,8 +59,6 @@ button, input, textarea, select {
   border: 0;
 }
 
-/* No theme/layout motion is required; this also respects users who disable
-   motion if small visual transitions are added to controls in the future. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }

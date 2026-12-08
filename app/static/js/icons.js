@@ -21,6 +21,7 @@ const paths = {
   graph: '<path d="M4 3v17h17M3 16c6 0 5-10 10-10s4 8 8 8"/>',
 };
 
+// Wrap a trusted static SVG path in the shared icon markup.
 export function icon(name, className = "") {
   return `<svg class="${className}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 }

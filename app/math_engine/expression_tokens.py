@@ -1,4 +1,4 @@
-"""Full-coverage lexer and token-aware implicit multiplication."""
+# Full-coverage lexer and token-aware implicit multiplication.
 from dataclasses import dataclass
 import math
 import re
@@ -10,7 +10,6 @@ from .numerical_guards import EXPRESSION_TOKEN_CEILING
 
 
 _NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
-# Read whole identifiers so sinx, xsin, pi2, etc. cannot become products.
 _IDENTIFIER = re.compile(r"[A-Za-z_π][A-Za-z_0-9π]*")
 
 
@@ -21,10 +20,12 @@ class Token:
     position: int
 
 
+# Tokenize every input character and insert supported implicit products.
 def tokenize(source: NormalizedSource) -> tuple[Token, ...]:
     tokens: list[Token] = []
     index = 0
 
+    # Append a token while charging the fixed token budget.
     def append(token: Token) -> None:
         tokens.append(token)
         if len(tokens) > EXPRESSION_TOKEN_CEILING:

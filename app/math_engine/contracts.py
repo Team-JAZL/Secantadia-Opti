@@ -1,4 +1,4 @@
-"""Unrounded internal results, independent of Flask and presentation formatting."""
+# Unrounded internal results, independent of Flask and presentation formatting.
 from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
@@ -28,7 +28,6 @@ class StopCode(str, Enum):
 
 @dataclass(frozen=True)
 class SecantStep:
-    # Names intentionally match the existing spreadsheet table keys.
     iteration: int
     xi: float
     xi1: float
@@ -52,11 +51,6 @@ class NewtonStep:
 
 @dataclass(frozen=True)
 class ResidualQuality:
-    """Diagnostic only; neither residual comparison decides convergence.
-
-    below_tolerance retains the raw comparison for existing clients. The
-    scale-aware assessment uses the initial function magnitudes instead.
-    """
     absolute_residual: float | None
     below_tolerance: bool | None
     reference_scale: float | None = None
@@ -66,9 +60,9 @@ class ResidualQuality:
 
 @dataclass(frozen=True)
 class SolverResult:
-    approximation: float | None  # Last finite estimate, including after an abort.
-    function_value: float | None  # Signed value at that estimate, when available.
-    updates: int  # Completed updates, not attempted updates or row indices.
+    approximation: float | None
+    function_value: float | None
+    updates: int
     converged: bool
     stop_code: StopCode
     reason: str
@@ -76,6 +70,7 @@ class SolverResult:
     terminal_step: float | None
     residual_quality: ResidualQuality
 
+    # Validate immutable result invariants after construction.
     def __post_init__(self):
         for value in (self.approximation, self.function_value, self.terminal_step):
             if value is not None and not isfinite(value):
@@ -93,12 +88,12 @@ class SolverResult:
 
 
 class SecantSolver(Protocol):
+    # Pure interface for methods/secant.py; reuse evaluated function values.
     def __call__(self, function: RealFunction, *, x0: float, x1: float, tolerance: float) -> SolverResult:
-        """Pure interface for methods/secant.py; reuse evaluated function values."""
         ...
 
 
 class NewtonSolver(Protocol):
+    # Pure interface for methods/newton_raphson.py; prepare the derivative once.
     def __call__(self, function: RealFunction, derivative: RealFunction, *, x0: float, tolerance: float) -> SolverResult:
-        """Pure interface for methods/newton_raphson.py; prepare the derivative once."""
         ...

@@ -1,3 +1,4 @@
+/* Style solver controls surfaces, layout and interactive states. */
 .solver-controls { 
     padding: var(--space-panel-y) var(--space-panel-x);
 }

@@ -1,3 +1,4 @@
+# Create and configure the Flask application and its HTTP boundaries.
 from flask import Flask, render_template
 
 from app.json_provider import FiniteJSONProvider
@@ -7,15 +8,16 @@ from app.routes.json_errors import register_api_error_handlers
 from app.routes.solver import solver
 
 
+# Create Flask and register the page, JSON policy and API routes.
 def create_app():
     app = Flask(__name__)
     app.json = FiniteJSONProvider(app)
-    # Includes escaped Unicode expressions while bounding JSON parsing work.
     app.config["MAX_CONTENT_LENGTH"] = REQUEST_BODY_BYTE_CEILING
     register_api_error_handlers(app)
     app.register_blueprint(expressions)
     app.register_blueprint(solver)
 
+    # Render the root workspace template.
     @app.get("/")
     def index():
         return render_template("index.html")

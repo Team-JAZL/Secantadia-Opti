@@ -1,3 +1,4 @@
+// Coordinate workspace actions, result binding and stale request protection.
 import { ApiRequestError, BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
 import { createSampleCalculation } from "../calculator/sample-calculations.js";
@@ -6,6 +7,7 @@ import { bindCalculationResult, iterationEmptyState } from "../calculator/calcul
 import { createCalculationMarkers } from "./calculation-markers.js";
 import { createWorkspacePlot } from "./workspace-plot.js";
 
+// Create workspace controller.
 export function createWorkspaceController({ state, api, appearance }) {
   let components;
   let unsubscribe;
@@ -15,7 +17,9 @@ export function createWorkspaceController({ state, api, appearance }) {
   let solverVersion = 0;
   let destroyed = false;
 
+  // Open the selected workspace panel and restore it if collapsed.
   function navigate(activePanel) { state.update({ activePanel, panelCollapsed: false }); }
+  // Cancel pending solver work and clear results when calculation inputs change.
   function invalidate(patch) {
     solverVersion++;
     solverRequest?.abort();
@@ -25,6 +29,7 @@ export function createWorkspaceController({ state, api, appearance }) {
     components?.solver.setErrors({});
     state.update({ ...patch, calculation: { status, result: null, message: "" } });
   }
+  // Validate current inputs and bind only the latest completed solver request.
   async function calculate() {
     if (destroyed) return;
     const version = ++solverVersion;
@@ -68,6 +73,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       state.update({ calculation: { status: expressionError || fieldError ? "invalid" : error instanceof BackendUnavailableError ? "unavailable" : "error", result: null, message: error.message || "The solver request failed. Please try again." } });
     }
   }
+  // Apply changed workspace state to the owned components and graph.
   function render(next, previous = {}) {
     components.header.update(next);
     components.navigation.setActive(next.activePanel);
@@ -86,6 +92,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       plot.schedule(next, { clear: next.expression !== previous.expression });
     }
   }
+  // Apply preferences and redraw cached graph data in the selected palette.
   function renderAppearance(preferences) {
     components.applyPreferences(preferences);
     components.settings.update(preferences);
@@ -93,21 +100,34 @@ export function createWorkspaceController({ state, api, appearance }) {
   }
   const actions = {
     navigate,
+    // Open appearance.
     openAppearance() { components.settings.open(components.header.appearanceButton); components.header.setAppearanceOpen(true); },
+    // Appearance closed.
     appearanceClosed() { components.header.setAppearanceOpen(false); },
+    // Appearance change.
     appearanceChange(partial) { appearance?.updatePreferences(partial); },
+    // Reset appearance.
     resetAppearance() { appearance?.resetPreferences(); },
+    // Toggle panel.
     togglePanel() { state.update({ panelCollapsed: !state.get().panelCollapsed }); },
+    // Toggle keyboard.
     toggleKeyboard() { state.update({ keyboardVisible: !state.get().keyboardVisible }); },
+    // Close keyboard.
     closeKeyboard() { state.update({ keyboardVisible: false }); },
+    // Expression change.
     expressionChange(expression) { invalidate({ expression }); },
+    // Method change.
     methodChange(method) { invalidate({ method }); },
+    // Parameter change.
     parameterChange(key, value) {
       if (Object.hasOwn(PARAMETER_FIELDS, key)) invalidate({ parameters: { ...state.get().parameters, [key]: value } });
     },
+    // Viewport change.
     viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
+    // Resize panel.
     resizePanel(width) { state.update(state.get().activePanel === "iterations" ? { iterationPanelWidth: width } : { panelWidth: width }); },
     calculate,
+    // Replace inputs with a labelled reference preview and cancel pending solves.
     loadSample() {
       const current = state.get();
       const sample = createSampleCalculation(current.method);
@@ -123,6 +143,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       });
       components.summary.reveal();
     },
+    // Restore default calculation inputs while preserving navigation and graph view.
     reset() {
       solverVersion++;
       solverRequest?.abort();
@@ -130,6 +151,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       components.solver.setErrors({});
       state.update(defaultInputs());
     },
+    // Route mathematical keyboard actions to the expression editor.
     keyboardAction(action) {
       if (action.type === "enter") { navigate("solver"); return; }
       navigate("function");
@@ -141,6 +163,7 @@ export function createWorkspaceController({ state, api, appearance }) {
   };
   return {
     actions,
+    // Attach components and subscribe to workspace and appearance updates.
     connect(mountedComponents) {
       components = mountedComponents;
       plot = createWorkspacePlot({ api, graph: components.graph, editor: components.editor });
@@ -153,6 +176,7 @@ export function createWorkspaceController({ state, api, appearance }) {
         renderAppearance(appearance.getPreferences());
       }
     },
+    // Release the resources and state owned by this instance.
     destroy() {
       destroyed = true;
       solverVersion++;

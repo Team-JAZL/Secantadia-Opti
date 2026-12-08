@@ -1,7 +1,7 @@
+// Bind one calculation snapshot to table columns and empty states.
 import { createIterationColumns } from "./method-config.js";
 
-// Keep generic adapters' explicit schemas; native solves use the method schema
-// and the numeric tolerance in the submitted snapshot, never edited input text.
+// Keep generic adapters' explicit schemas; native solves use the method schema and the numeric tolerance in the submitted snapshot, never edited input text.
 export function bindCalculationResult(result, snapshot) {
   return {
     ...result,
@@ -9,6 +9,7 @@ export function bindCalculationResult(result, snapshot) {
   };
 }
 
+// Iteration empty state.
 export function iterationEmptyState({ status, result, message = "" }) {
   if (status === "success" && result) {
     if (result.stopCode === "exact_zero" && result.iterations === 0) {

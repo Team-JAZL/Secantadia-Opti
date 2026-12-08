@@ -1,3 +1,4 @@
+// Draw semantic calculation markers and their accessible legend.
 const ROLES = Object.freeze({
   x0: { token: "initialMarker", shape: "circle" },
   x1: { token: "secondInitialMarker", shape: "square" },
@@ -5,11 +6,13 @@ const ROLES = Object.freeze({
   "last-estimate": { token: "lastEstimateMarker", shape: "cross" },
 });
 
+// Marker appearance.
 export function markerAppearance(marker, theme) {
   const role = ROLES[marker.role] || { token: "rootMarker", shape: "circle" };
   return { color: marker.color || theme[role.token], shape: role.shape };
 }
 
+// Draw markers.
 export function drawMarkers(ctx, markers, { toX, toY, width, height }, theme) {
   for (const marker of markers) {
     if (!Number.isFinite(marker.x) || !Number.isFinite(marker.y)) continue;
@@ -41,6 +44,7 @@ export function drawMarkers(ctx, markers, { toX, toY, width, height }, theme) {
   }
 }
 
+// Render marker legend.
 export function renderMarkerLegend(legend, markers, theme) {
   legend.replaceChildren();
   legend.hidden = markers.length === 0;

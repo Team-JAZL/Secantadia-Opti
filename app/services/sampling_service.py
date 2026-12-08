@@ -1,8 +1,4 @@
-"""Bounded viewport sampling of the shared compiler's genuine function values.
-
-Midpoint curvature checks conservatively break suspected poles. Finite sampling
-cannot guarantee detection of every discontinuity or arbitrarily narrow feature.
-"""
+# Bounded viewport sampling of the shared compiler's genuine function values.
 from dataclasses import dataclass
 from math import isfinite
 
@@ -19,6 +15,7 @@ VIEWPORT_FIELDS = ("xMin", "xMax", "yMin", "yMax")
 class SamplingRequestError(ValueError):
     code = "invalid_sampling_request"
 
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
@@ -33,6 +30,7 @@ class SampleRequest:
     y_max: float
 
 
+# Validate expression text and ordered finite viewport bounds.
 def parse_sample_request(payload: object) -> SampleRequest:
     if not isinstance(payload, dict) or payload.keys() - {"expression", "viewport"}:
         raise SamplingRequestError("Supply only expression and viewport in a JSON object.")
@@ -56,10 +54,12 @@ def parse_sample_request(payload: object) -> SampleRequest:
     return SampleRequest(source, *bounds)
 
 
+# Sample a bounded viewport with refinement and explicit domain gaps.
 def sample_viewport(request: SampleRequest) -> dict:
     expression = prepare_expression(request.expression)
     values: dict[float, dict | None] = {}
 
+    # Evaluate this value through the checked finite real path.
     def evaluate(x):
         if x not in values:
             if len(values) >= SAMPLING_POINT_CEILING:
@@ -70,6 +70,7 @@ def sample_viewport(request: SampleRequest) -> dict:
                 values[x] = None
         return values[x]
 
+    # Check the interval midpoint within the remaining sampling budget.
     def midpoint(a, b):
         return a + (b - a) / 2
 
@@ -81,10 +82,10 @@ def sample_viewport(request: SampleRequest) -> dict:
     xs = sorted(xs)
     for x in xs:
         evaluate(x)
-    # Check every base interval before spending the remaining refinement budget.
     for a, b in zip(xs, xs[1:]):
         evaluate(midpoint(a, b))
 
+    # Refine a sample interval or break the curve at suspected discontinuities.
     def segment(a, b, depth=0):
         left, right = evaluate(a), evaluate(b)
         m = midpoint(a, b)

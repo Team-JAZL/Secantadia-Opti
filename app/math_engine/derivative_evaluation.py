@@ -1,4 +1,4 @@
-"""Compiled derivative values with original-domain and local rule checks."""
+# Compiled derivative values with original-domain and local rule checks.
 from dataclasses import dataclass
 from typing import Literal
 
@@ -19,11 +19,13 @@ class DerivativeRestriction:
     kind: RestrictionKind
     argument: Node
 
+    # Validate immutable result invariants after construction.
     def __post_init__(self) -> None:
         if type(self.kind) is not str or self.kind not in {"abs_nonzero", "sqrt_positive", "power_positive"}:
             raise UnsupportedDerivativeError("Unknown symbolic derivative restriction.")
         validate_ast(self.argument)
 
+    # Enforce this symbolic rule restriction at the current input.
     def check(self, x: float, *, reject_underflow: bool = False) -> None:
         value = _evaluate(self.argument, x, reject_underflow=reject_underflow)
         if self.kind == "abs_nonzero" and value == 0:
@@ -38,6 +40,7 @@ class DerivativeRestriction:
             )
 
 
+# Count expression nodes when enforcing the combined derivative budget.
 def _node_count(node: Node) -> int:
     if isinstance(node, Binary):
         return 1 + _node_count(node.left) + _node_count(node.right)
@@ -50,15 +53,11 @@ def _node_count(node: Node) -> int:
 
 @dataclass(frozen=True, slots=True)
 class CompiledDerivative:
-    """Canonical formula is readable; evaluate this wrapper to retain its domain.
-
-    Each evaluation checks the original expression, then rule restrictions,
-    then the validated derivative AST. There is no numerical fallback.
-    """
     original: CompiledFunction
     formula: CompiledFunction
     restrictions: tuple[DerivativeRestriction, ...] = ()
 
+    # Validate immutable result invariants after construction.
     def __post_init__(self) -> None:
         if type(self.original) is not CompiledFunction or type(self.formula) is not CompiledFunction:
             raise ExpressionSyntaxError("Derivatives require validated compiled function trees.")
@@ -68,7 +67,6 @@ class CompiledDerivative:
         validate_ast(self.formula.ast)
         workload = _node_count(self.formula.ast)
         for restriction in self.restrictions:
-            # Include repeated subtrees: each is actually evaluated separately.
             if type(restriction) is not DerivativeRestriction:
                 raise ExpressionSyntaxError("Unsupported derivative restriction.")
             validate_ast(restriction.argument)
@@ -76,29 +74,32 @@ class CompiledDerivative:
             if workload > EXPRESSION_NODE_CEILING:
                 raise ExpressionResourceError("The derivative formula and domain checks exceed the expression node policy.")
 
+    # Return the unchanged source expression text.
     @property
     def source(self) -> str:
         return self.original.source
 
+    # Return the canonical mathematical representation.
     @property
     def canonical(self) -> str:
         return self.formula.canonical
 
+    # Expose the validated immutable expression tree.
     @property
     def ast(self) -> Node:
         return self.formula.ast
 
+    # Evaluate the derivative with its original-domain and rule restrictions.
     def __call__(self, x: float, /) -> float:
         return self._evaluate_at(x, reject_underflow=False)
 
+    # Distinguish an underflowed derivative from a genuine zero slope.
     def evaluate_for_solver(self, x: float, /) -> float:
-        """Distinguish an underflowed derivative from a genuine zero slope."""
         return self._evaluate_at(x, reject_underflow=True)
 
+    # Evaluate the derivative while preserving original-domain and branch checks.
     def _evaluate_at(self, x: float, *, reject_underflow: bool) -> float:
         value = finite_real_input(x)
-        # Deliberately outside the derivative exception translation: an invalid
-        # original function remains an expression-domain error, even if f'=0.
         original = self.original.evaluate_for_solver if reject_underflow else self.original
         formula = self.formula.evaluate_for_solver if reject_underflow else self.formula
         original(value)

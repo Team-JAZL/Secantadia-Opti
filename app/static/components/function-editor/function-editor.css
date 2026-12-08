@@ -1,3 +1,4 @@
+/* Style function editor surfaces, layout and interactive states. */
 .function-editor { 
     padding: var(--space-panel-y) var(--space-panel-x);
     background: var(--color-surface-raised);

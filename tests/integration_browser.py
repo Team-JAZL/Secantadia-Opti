@@ -1,10 +1,8 @@
-"""Phase 08: real API workflows plus isolated contract and lifecycle checks.
-
-Run Flask first, then python tests/integration_browser.py.
-"""
+# Phase 08: real API workflows plus isolated contract and lifecycle checks.
 from browser_smoke import Browser, check_static_assets
 
 
+# Check boundary contracts.
 def check_boundary_contracts(browser):
     result = browser.js("""(async () => {
       const {validateParameters}=await import('/static/features/calculator/parameter-validation.js');
@@ -55,6 +53,7 @@ def check_boundary_contracts(browser):
     print("PASS: Decimal/scientific input, finite response/trace contracts, nullable failures, structured API errors and unavailable adapters")
 
 
+# Check live input workflow.
 def check_live_input_workflow(browser):
     result = browser.js("""(async () => {
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -121,6 +120,7 @@ def check_live_input_workflow(browser):
     print("PASS: Calculate-only real solves, both methods, field/syntax errors, partial traces, exact roots, explicit preview, input invalidation, reset and appearance preservation")
 
 
+# Check validation and cleanup races.
 def check_validation_and_cleanup_races(browser):
     result = browser.js("""(async () => {
       const {createWorkspaceState}=await import('/static/features/workspace/workspace-state.js');

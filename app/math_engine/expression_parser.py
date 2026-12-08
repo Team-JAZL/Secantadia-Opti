@@ -1,4 +1,4 @@
-"""Bounded recursive-descent parser for the single-variable mathematical grammar."""
+# Bounded recursive-descent parser for the single-variable mathematical grammar.
 from .errors import ExpressionResourceError, ExpressionSyntaxError
 from .expression_ast import Binary, Call, Name, Node, Number, Unary
 from .expression_evaluation import CompiledFunction
@@ -8,31 +8,37 @@ from .numerical_guards import EXPRESSION_DEPTH_CEILING
 
 
 class _Parser:
+    # Initialize the instance and its validated dependencies.
     def __init__(self, tokens: tuple[Token, ...]):
         self.tokens = tokens
         self.index = 0
         self.has_underflowed_literal = False
 
+    # Read the current parser token without advancing.
     @property
     def current(self) -> Token:
         return self.tokens[self.index]
 
+    # Consume and return the current parser token.
     def take(self) -> Token:
         token = self.current
         self.index += 1
         return token
 
+    # Require the matching closing parenthesis at this source position.
     def expect_close(self) -> None:
         if self.current.kind != ")":
             raise ExpressionSyntaxError("Expected ')' to close the expression or single-argument function.", position=self.current.position)
         self.take()
 
+    # Parse one complete expression using the restricted mathematical grammar.
     def parse(self) -> Node:
         root = self.sum(0)
         if self.current.kind != "end":
             raise ExpressionSyntaxError("Unexpected trailing token; check operators and parentheses.", position=self.current.position)
         return root
 
+    # Parse left-associative addition and subtraction.
     def sum(self, depth: int) -> Node:
         node = self.product(depth)
         while self.current.kind in {"+", "-"}:
@@ -40,6 +46,7 @@ class _Parser:
             node = Binary(operator, node, self.product(depth))
         return node
 
+    # Parse left-associative multiplication and division.
     def product(self, depth: int) -> Node:
         node = self.unary(depth)
         while self.current.kind in {"*", "/"}:
@@ -47,6 +54,7 @@ class _Parser:
             node = Binary(operator, node, self.unary(depth))
         return node
 
+    # Parse leading signs below exponentiation precedence.
     def unary(self, depth: int) -> Node:
         if depth >= EXPRESSION_DEPTH_CEILING:
             raise ExpressionResourceError(f"Reduce nesting, signs or powers to fewer than {EXPRESSION_DEPTH_CEILING} levels.")
@@ -54,15 +62,15 @@ class _Parser:
             return Unary(self.take().kind, self.unary(depth + 1))
         return self.power(depth)
 
+    # Parse right-associative powers and signed exponents.
     def power(self, depth: int) -> Node:
         node = self.primary(depth)
         if self.current.kind == "^":
             self.take()
-            # Unary on the right permits signed exponents; recursive powers
-            # associate to the right, and bind tighter than unary on the left.
             node = Binary("^", node, self.unary(depth + 1))
         return node
 
+    # Parse a literal, approved name, function call or parenthesized expression.
     def primary(self, depth: int) -> Node:
         token = self.current
         if token.kind == "number":
@@ -92,8 +100,8 @@ class _Parser:
 
 
 class RestrictedExpressionParser:
-    """Stateless implementation of expressions.ExpressionParser; reusable safely."""
 
+    # Parse one complete expression using the restricted mathematical grammar.
     def parse(self, source: str, /) -> CompiledFunction:
         tokens = tokenize(normalize_source(source))
         parser = _Parser(tokens)

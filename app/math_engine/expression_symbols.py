@@ -1,4 +1,4 @@
-"""One exact, case-sensitive allowlist shared by lexer, AST and evaluator."""
+# One exact, case-sensitive allowlist shared by lexer, AST and evaluator.
 import math
 from types import MappingProxyType
 

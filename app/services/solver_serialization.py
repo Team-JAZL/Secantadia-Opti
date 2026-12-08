@@ -1,4 +1,4 @@
-"""One finite, unrounded response contract for every root-finding method."""
+# One finite, unrounded response contract for every root-finding method.
 from dataclasses import asdict, fields
 from decimal import Decimal
 from math import isfinite
@@ -14,8 +14,8 @@ _LABELS = {
 _ERROR_LABELS = {"secant": "|xᵢ₊₂ − xᵢ₊₁|", "newton": "|xᵢ₊₁ − xᵢ|"}
 
 
+# Format the submitted numeric tolerance for the table heading.
 def _tolerance_label(value: float) -> str:
-    # Match the browser's decimal/scientific display thresholds for headings.
     if 1e-6 <= value < 1e21:
         text = format(Decimal(str(value)), "f")
         return text.rstrip("0").rstrip(".") if "." in text else text
@@ -24,6 +24,7 @@ def _tolerance_label(value: float) -> str:
     return f"{mantissa.removesuffix('.0')}e{sign}{int(exponent)}"
 
 
+# Build the exact method columns with a calculation-specific tolerance label.
 def iteration_columns(method: Method, tolerance: float) -> list[dict]:
     columns = []
     for field in fields(_STEP_TYPES[method]):
@@ -39,17 +40,18 @@ def iteration_columns(method: Method, tolerance: float) -> list[dict]:
     return columns
 
 
+# Preserve the typed trace's original keys, precision and completed rows.
 def serialize_iteration_rows(result: SolverResult) -> list[dict]:
-    """Preserve the typed trace's original keys, precision and completed rows."""
     return [asdict(step) for step in result.trace]
 
 
+# Require a finite numeric value at the serialization boundary.
 def _finite_number(value):
     return type(value) in (int, float) and isfinite(value)
 
 
+# Fail before HTTP serialization if an internal result violates its shape.
 def validate_solver_response(data: dict, method: Method) -> None:
-    """Fail before HTTP serialization if an internal result violates its shape."""
     if type(data["converged"]) is not bool or data["converged"] != (data["stopCode"] in (StopCode.EXACT_ZERO, StopCode.TOLERANCE)):
         raise ValueError("Only an exact zero or strict step tolerance may claim convergence.")
     if not isinstance(data["stoppingReason"], str) or data["stopCode"] not in {code.value for code in StopCode}:
@@ -97,6 +99,7 @@ def validate_solver_response(data: dict, method: Method) -> None:
         raise ValueError("The residual warning must agree with the residual assessment.")
 
 
+# Serialize one finite result, its unrounded trace and evaluated initial points.
 def serialize_solver_result(result: SolverResult, *, method: Method, tolerance: float, initial_points: list[dict]) -> dict:
     data = {
         "root": result.approximation,

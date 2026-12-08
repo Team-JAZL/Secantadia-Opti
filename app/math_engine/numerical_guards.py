@@ -1,10 +1,4 @@
-"""Internal workload policy and shared stopping checks, never request settings.
-
-Parsers check length before parsing and bound their tree by token/node count
-and depth before evaluation/differentiation. Samplers cap points and charge
-every function evaluation. Method loops charge work before doing it and record
-only completed, finite updates. A protective abort never means convergence.
-"""
+# Internal workload policy and shared stopping checks, never request settings.
 from collections import deque
 from math import isfinite
 from sys import float_info
@@ -22,11 +16,7 @@ EXPRESSION_DEPTH_CEILING = 32
 SAMPLING_POINT_CEILING = 1_001
 REQUEST_BODY_BYTE_CEILING = 16 * 1024
 CYCLE_HISTORY_SIZE = 32
-# Relative to the two function values, independent of their units or tolerance.
 SECANT_DENOMINATOR_RELATIVE_FLOOR = 8 * float_info.epsilon
-# Diagnostic only: require residual reduction relative to the initial f scale.
-# This is independent of step tolerance and invariant under equation scaling,
-# within representable arithmetic. It is not a root or conditioning proof.
 RESIDUAL_RELATIVE_WARNING_THRESHOLD = float_info.epsilon ** 0.5
 
 _STOP_REASONS = {
@@ -50,14 +40,15 @@ _FAILURE_GUIDANCE = {
 
 
 class NumericalAbort(RuntimeError):
+    # Initialize the instance and its validated dependencies.
     def __init__(self, code: StopCode, reason: str):
         super().__init__(reason)
         self.code = code
         self.reason = reason
 
 
+# Reject coercible strings, bools, complex values and nonfinite/huge inputs.
 def finite_real_input(x: float, *, label: str = "x") -> float:
-    """Reject coercible strings, bools, complex values and nonfinite/huge inputs."""
     try:
         value = float(x) if type(x) in (int, float) else float("nan")
     except OverflowError:
@@ -67,6 +58,7 @@ def finite_real_input(x: float, *, label: str = "x") -> float:
     return value
 
 
+# Require a finite real arithmetic result and preserve its failure code.
 def finite_real_result(value: float, *, reject_zero: bool = False) -> float:
     if not isfinite(value):
         raise ExpressionDomainError("The expression produced a nonfinite result; use a smaller input or expression.")
@@ -75,8 +67,8 @@ def finite_real_result(value: float, *, reject_zero: bool = False) -> float:
     return value
 
 
+# Check power-of-two-scaled f values without an absolute magnitude cutoff.
 def secant_denominator(scaled0: float, scaled1: float) -> float:
-    """Check power-of-two-scaled f values without an absolute magnitude cutoff."""
     denominator = scaled1 - scaled0
     if abs(denominator) <= SECANT_DENOMINATOR_RELATIVE_FLOOR * max(abs(scaled0), abs(scaled1)):
         raise NumericalAbort(
@@ -86,11 +78,13 @@ def secant_denominator(scaled0: float, scaled1: float) -> float:
     return denominator
 
 
+# Reject a genuine zero slope without imposing a magnitude cutoff.
 def require_nonzero_derivative(slope: float) -> None:
     if slope == 0:
         raise NumericalAbort(StopCode.ZERO_DERIVATIVE, "The symbolic derivative evaluated to zero at the current estimate.")
 
 
+# Describe the terminal code and any independent residual warning.
 def stopping_reason(code: StopCode, detail: str | None = None, *, quality: ResidualQuality | None = None) -> str:
     reason = detail or _STOP_REASONS.get(code, "The calculation stopped before convergence was established.")
     guidance = _FAILURE_GUIDANCE.get(code)
@@ -101,6 +95,7 @@ def stopping_reason(code: StopCode, detail: str | None = None, *, quality: Resid
     return reason
 
 
+# Require a positive finite absolute step tolerance.
 def validate_tolerance(tolerance: float) -> None:
     try:
         valid = type(tolerance) in (int, float) and isfinite(tolerance) and tolerance > 0
@@ -110,15 +105,8 @@ def validate_tolerance(tolerance: float) -> None:
         raise ValueError("Tolerance must be a positive finite number.")
 
 
+# Compare |f| with initial f magnitudes, independently of step stopping.
 def residual_quality(function_value: float | None, tolerance: float, *, reference_scale: float | None = None) -> ResidualQuality:
-    """Compare |f| with initial f magnitudes, independently of step stopping.
-
-    The reference is max(|f(x0)|, |f(x1)|) for Secant or |f(x0)| for Newton.
-    Warn unless |f| / reference < sqrt(machine epsilon), except evaluated zero.
-    Missing scales leave the assessment unavailable. An overflowing diagnostic
-    ratio is null and unsatisfactory, keeping every serialized value finite.
-    below_tolerance is the legacy raw comparison, never the warning policy.
-    """
     validate_tolerance(tolerance)
     if function_value is None or not isfinite(function_value):
         return ResidualQuality(None, None)
@@ -135,11 +123,7 @@ def residual_quality(function_value: float | None, tolerance: float, *, referenc
 
 
 class SolveGuard:
-    """Per-solve bounded bookkeeping; create a fresh instance for every solve.
-
-    The underscored ceiling injection is for small isolated tests only. Services
-    and HTTP inputs must always use the fixed production policy.
-    """
+    # Initialize the instance and its validated dependencies.
     def __init__(self, *, _test_update_ceiling: int | None = None):
         ceiling = EMERGENCY_UPDATE_CEILING if _test_update_ceiling is None else _test_update_ceiling
         if type(ceiling) is not int or not 0 < ceiling <= EMERGENCY_UPDATE_CEILING:
@@ -149,27 +133,23 @@ class SolveGuard:
         self.evaluations = 0
         self._recent = deque(maxlen=CYCLE_HISTORY_SIZE)
 
+    # Abort before another update would exceed the internal safety ceiling.
     def before_update(self) -> None:
         if self.completed_updates >= self._ceiling:
             raise NumericalAbort(StopCode.SAFETY_LIMIT, "Internal emergency update ceiling reached.")
 
+    # Charge an evaluation against the internal emergency work budget.
     def before_evaluation(self) -> None:
         if self.evaluations >= FUNCTION_EVALUATION_CEILING:
             raise NumericalAbort(StopCode.SAFETY_LIMIT, "Internal function-evaluation budget exhausted.")
         self.evaluations += 1
 
+    # Seed cycle history without inventing an update or a trace row.
     def remember_estimate(self, estimate: float) -> None:
-        """Seed cycle history without inventing an update or a trace row."""
         self._recent.append(estimate)
 
+    # Classify a completed update without rounding or running a recurrence.
     def record_update(self, previous: float, candidate: float, function_value: float, tolerance: float) -> StopCode | None:
-        """Classify a completed update without rounding or running a recurrence.
-
-        Invalid updates are not counted. A zero step with a nonzero function
-        value is stagnation even though zero is below a positive tolerance.
-        Recent repeated estimates are cycles. Exact evaluated zeros may end
-        early; residual quality alone never establishes convergence.
-        """
         validate_tolerance(tolerance)
         self.before_update()
         if not all(isfinite(value) for value in (previous, candidate, function_value)) or not isfinite(abs(candidate - previous)):

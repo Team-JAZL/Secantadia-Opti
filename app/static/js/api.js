@@ -1,11 +1,14 @@
+// Adapt solver and sampling HTTP requests into validated workspace results.
 import { createSolveRequest } from "../features/calculator/solve-request.js";
 import { isSampleData, isSolverResult } from "./api-contracts.js";
 
 export class BackendUnavailableError extends Error {
+  // Initialize the unavailable capability error and its stable name.
   constructor(message) { super(message); this.name = "BackendUnavailableError"; }
 }
 
 export class ApiRequestError extends Error {
+  // Initialize the error name and request failure metadata.
   constructor(message, { status, code, field, position } = {}) {
     super(message);
     this.name = "ApiRequestError";
@@ -18,6 +21,7 @@ export class ApiRequestError extends Error {
 
 // URLs are explicit so standalone workspaces can still inject another adapter.
 export function createApi({ solverUrl = null, samplingUrl = null } = {}) {
+  // Send JSON and translate HTTP, network and response-contract failures.
   async function post(url, body, signal) {
     const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal });
     let data;
@@ -33,6 +37,7 @@ export function createApi({ solverUrl = null, samplingUrl = null } = {}) {
   }
   return {
     capabilities: Object.freeze({ solver: Boolean(solverUrl), sampling: Boolean(samplingUrl) }),
+    // Submit a validated solve request with cancellation support.
     async solve(payload, { signal } = {}) {
       if (!solverUrl) throw new BackendUnavailableError("Solver backend not connected");
       const body = createSolveRequest(payload);
@@ -42,6 +47,7 @@ export function createApi({ solverUrl = null, samplingUrl = null } = {}) {
       }
       return { ...data, columns: data.columns || [] };
     },
+    // Request viewport samples and validate the returned graph data.
     async sample(payload, { signal } = {}) {
       if (!samplingUrl) throw new BackendUnavailableError("Expression plotting is not connected yet");
       const data = await post(samplingUrl, payload, signal);

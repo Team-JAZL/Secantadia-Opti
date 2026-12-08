@@ -1,4 +1,4 @@
-"""Small, explicit notation conversions with positions in the original input."""
+# Small, explicit notation conversions with positions in the original input.
 from dataclasses import dataclass
 import re
 
@@ -19,12 +19,8 @@ class NormalizedSource:
     end_position: int
 
 
+# Normalize supported characters only; never fold case or join whitespace.
 def normalize_source(source: str) -> NormalizedSource:
-    """Normalize supported characters only; never fold case or join whitespace.
-
-    A contiguous superscript run is one integer exponent, with an optional
-    leading sign. Generated characters retain their original source offset.
-    """
     if not isinstance(source, str):
         raise ExpressionSyntaxError("Enter the function as text.")
     if len(source) > EXPRESSION_LENGTH_CEILING:

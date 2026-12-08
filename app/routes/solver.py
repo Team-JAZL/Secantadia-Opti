@@ -1,4 +1,4 @@
-"""Thin HTTP adapter for a single committed calculation and its initial points."""
+# Thin HTTP adapter for a single committed calculation and its initial points.
 from flask import Blueprint, jsonify
 
 from app.math_engine.errors import ExpressionError
@@ -10,6 +10,7 @@ from app.services.solver_service import SolverRequestError
 solver = Blueprint("solver", __name__)
 
 
+# Adapt the solver HTTP request to the calculation service.
 @solver.post("/api/solve")
 def solve():
     try:

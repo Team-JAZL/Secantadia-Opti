@@ -1,10 +1,8 @@
-"""Phase 06 browser checks: real plotting/solves, marker lifetime and request races.
-
-Run the Flask server, then .venv/Scripts/python.exe tests/graph_browser.py.
-"""
+# Phase 06 browser checks: real plotting/solves, marker lifetime and request races.
 from browser_smoke import Browser, check_static_assets
 
 
+# Check real graph.
 def check_real_graph(browser):
     result = browser.js("""(async () => {
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -57,6 +55,7 @@ def check_real_graph(browser):
     print("PASS: Live curve, genuine initial/root coordinates, repeated solves, Secant/Newton, exact root, suspicious residual, failed/domain solves, input invalidation, reset and appearance")
 
 
+# Check request races.
 def check_request_races(browser):
     result = browser.js("""(async () => {
       const {createWorkspaceState}=await import('/static/features/workspace/workspace-state.js');
@@ -105,6 +104,7 @@ def check_request_races(browser):
     print("PASS: Sampling/calculation marker merge, curve retention, aborted/late samples and solves, repeated solves, reset and teardown guards")
 
 
+# Check graph geometry.
 def check_graph_geometry(browser):
     result = browser.js("""(async () => {
       const {createFunctionGraph}=await import('/static/components/function-graph/function-graph.js');
@@ -124,6 +124,7 @@ def check_graph_geometry(browser):
     print("PASS: Equal axis scale, center/zoom retention on resize, persistent markers and explicit Fit without automatic recentering")
 
 
+# Record graph examples.
 def record_graph_examples(browser):
     browser.viewport(1100, 850)
     browser.js("""(() => {

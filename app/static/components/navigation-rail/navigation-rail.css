@@ -1,3 +1,4 @@
+/* Style navigation rail surfaces, layout and interactive states. */
 .navigation-rail { 
     display: flex; 
     flex-direction: column; 

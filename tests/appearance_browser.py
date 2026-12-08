@@ -1,4 +1,4 @@
-"""Appearance regression checks using the shared Chromium smoke-test driver."""
+# Appearance regression checks using the shared Chromium smoke-test driver.
 import json
 import time
 from urllib.request import urlopen
@@ -7,6 +7,7 @@ from websockets.sync.client import connect
 from browser_smoke import BASE_URL, Browser, check_static_assets
 
 
+# Wait for workspace.
 def wait_for_workspace(browser):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
@@ -15,17 +16,19 @@ def wait_for_workspace(browser):
                 browser.settle()
                 return
         except AssertionError:
-            pass  # A reload can briefly invalidate the old execution context.
+            pass
         time.sleep(.05)
     raise AssertionError("Workspace did not become ready")
 
 
+# Reload workspace.
 def reload_workspace(browser):
     browser.call("Page.reload")
     time.sleep(.15)
     wait_for_workspace(browser)
 
 
+# Check preferences service.
 def check_preferences_service(browser):
     result = browser.js("""(async () => {
       const {createAppearanceService} = await import('/static/appearance/appearance-service.js');
@@ -61,6 +64,7 @@ def check_preferences_service(browser):
     print("PASS: Preference validation, immutable snapshots, corrupt/versioned data, denied storage, reset, unsubscribe and cleanup")
 
 
+# Check presets and contrast.
 def check_presets_and_contrast(browser):
     b = browser
     b.viewport(1100, 850)
@@ -99,7 +103,6 @@ def check_presets_and_contrast(browser):
             assert result["scheme"] == mode, result
             reports.append({"preset": f"{element}-{mode}", "minimum_text_contrast": round(result["minimumText"], 2)})
     b.screenshot("appearance-settings-dark.png")
-    # Verify native modal containment and Escape/return focus with real key events.
     b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9})
     b.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9})
     assert b.js("document.querySelector('.appearance-settings').contains(document.activeElement)")
@@ -111,6 +114,7 @@ def check_presets_and_contrast(browser):
     print("Text contrast:", json.dumps(reports))
 
 
+# Check layout and preservation.
 def check_layout_and_preservation(browser):
     result = browser.js("""(async () => {
       const {mountWorkspace} = await import('/static/features/workspace/workspace.js');
@@ -149,6 +153,7 @@ def check_layout_and_preservation(browser):
     print("PASS: All 32 preset/position/density combinations preserve component instances, inputs, selection, active panel and results; no solver/sampling reruns")
 
 
+# Check canvas redraw.
 def check_canvas_redraw(browser):
     result = browser.js("""(async () => {
       const {createFunctionGraph} = await import('/static/components/function-graph/function-graph.js');
@@ -177,9 +182,9 @@ def check_canvas_redraw(browser):
     print("PASS: Canvas background/curve/marker themes redraw in every palette while retaining viewport and data")
 
 
+# Check persistence and tabs.
 def check_persistence_and_tabs(browser):
     b = browser
-    # Reloads exercise the production startup path, including system defaults.
     b.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]})
     b.js("localStorage.setItem('secantadia.appearance.v1','{broken'); localStorage.setItem('secantadia.test.unrelated','keep')")
     reload_workspace(b)
@@ -188,7 +193,6 @@ def check_persistence_and_tabs(browser):
     reload_workspace(b)
     assert b.js("document.documentElement.dataset.element==='water' && document.documentElement.dataset.mode==='light' && document.querySelector('.workspace').dataset.panelPosition==='right' && document.querySelector('.workspace').dataset.density==='compact'")
 
-    # A real second page in the same browser profile receives actual storage events.
     target = b.call("Target.createTarget", {"url": BASE_URL})["targetId"]
     try:
         port = b.socket.remote_address[1]
@@ -200,9 +204,11 @@ def check_persistence_and_tabs(browser):
             peer.call("Runtime.enable")
             wait_for_workspace(peer)
             peer.js("document.querySelector('.app-header__appearance').click(); document.querySelector('[data-preset=earth-dark]').click(); document.querySelector('[data-preference=panelPosition][data-value=left]').click()")
+            b.settle()
             b.wait_for("document.documentElement.dataset.element==='earth' && document.documentElement.dataset.mode==='dark' && document.querySelector('.workspace').dataset.panelPosition==='left'")
             b.js("document.querySelector('.app-header__appearance').click(); document.querySelector('.appearance-settings__reset').click()")
             assert b.js("localStorage.getItem('secantadia.appearance.v1')===null && localStorage.getItem('secantadia.test.unrelated')==='keep'")
+            peer.settle()
             peer.wait_for("document.documentElement.dataset.element==='fire' && document.querySelector('.workspace').dataset.density==='comfortable'")
             assert not peer.errors, peer.errors
     finally:
@@ -210,6 +216,7 @@ def check_persistence_and_tabs(browser):
     print("PASS: Malformed-storage startup, system default, explicit mode/layout reload, actual cross-tab sync and namespaced reset")
 
 
+# Check mobile.
 def check_mobile(browser):
     b = browser
     if b.js("document.querySelector('.appearance-settings').open"):

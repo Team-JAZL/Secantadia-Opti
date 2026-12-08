@@ -1,13 +1,11 @@
-"""Phase 07: live API/table/summary/marker agreement and safe presentation.
-
-Run Flask first, then .venv/Scripts/python.exe tests/iteration_binding_browser.py.
-"""
+# Phase 07: live API/table/summary/marker agreement and safe presentation.
 import json
 
 from browser_smoke import Browser, check_static_assets
 from test_table_schemas import EXPECTED_COLUMNS
 
 
+# Check presentation contract.
 def check_presentation_contract(browser):
     result = browser.js("""(async () => {
       const {createIterationColumns}=await import('/static/features/calculator/method-config.js');
@@ -54,6 +52,7 @@ def check_presentation_contract(browser):
     print("PASS: Generic adapter compatibility, safe text, nullable/signed summary, tiny numbers and solver-owned diagnostics")
 
 
+# Install live probe.
 def install_live_probe(browser):
     browser.js("""(() => {
       const original=globalThis.fetch;
@@ -68,6 +67,7 @@ def install_live_probe(browser):
     })()""")
 
 
+# Calculate.
 def calculate(browser, method, expression="x^3-2*x-5", x0="2", x1="3", tolerance="0.000001"):
     browser.js(f"""(() => {{
       const p=iterationBindingTest;p.method({json.dumps(method)});p.edit('textarea',{json.dumps(expression)});
@@ -77,6 +77,7 @@ def calculate(browser, method, expression="x^3-2*x-5", x0="2", x1="3", tolerance
     browser.wait_for("document.querySelector('.result-summary').dataset.status==='success'")
 
 
+# Assert bound result.
 def assert_bound_result(browser, method):
     expected = EXPECTED_COLUMNS[method]
     result = browser.js("""(async () => {
@@ -115,6 +116,7 @@ def assert_bound_result(browser, method):
     return result
 
 
+# Check live binding.
 def check_live_binding(browser):
     browser.viewport(1400, 900)
     install_live_probe(browser)
@@ -149,6 +151,7 @@ def check_live_binding(browser):
         browser.js("globalThis.fetch=iterationBindingTest.original;delete globalThis.iterationBindingTest")
 
 
+# Scroll to last update.
 def scroll_to_last_update(browser):
     browser.js("document.querySelector('.iteration-table__scroll').focus()")
     browser.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "End", "code": "End", "windowsVirtualKeyCode": 35, "nativeVirtualKeyCode": 35, "modifiers": 2})
@@ -156,6 +159,7 @@ def scroll_to_last_update(browser):
     browser.wait_for("(() => {const s=document.querySelector('.iteration-table__scroll'),r=document.querySelector('.iteration-table tbody tr:last-child').getBoundingClientRect(),panel=document.querySelector('.workspace__panel-body').getBoundingClientRect();return s.scrollTop>0&&r.bottom<=s.getBoundingClientRect().bottom+1&&r.bottom<=panel.bottom&&r.top>=panel.top})()")
 
 
+# Check long traces and layout.
 def check_long_traces_and_layout(browser):
     for method, tolerance, count in (("secant", "1e-16", 76), ("newton", "1e-20", 67)):
         calculate(browser, method, "x^2", "1", "2", tolerance)
@@ -165,7 +169,6 @@ def check_long_traces_and_layout(browser):
         browser.settle()
         assert browser.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth&&document.documentElement.scrollWidth===innerWidth")
         assert browser.js("document.querySelector('.iteration-table tbody tr:last-child [data-column=error]').textContent.includes('E-')")
-        # Reach the final update using keyboard scrolling on the accessible region.
         scroll_to_last_update(browser)
         browser.screenshot(f"iterations-live-{method}-desktop.png")
         for width in (390, 320):
@@ -182,6 +185,7 @@ def check_long_traces_and_layout(browser):
     print("PASS: All 76 Secant/67 Newton updates, scientific steps, keyboard access to terminal rows and horizontal mobile scrolling")
 
 
+# Check sample and reset.
 def check_sample_and_reset(browser):
     for method in EXPECTED_COLUMNS:
         browser.js(f"iterationBindingTest.method({json.dumps(method)});document.querySelector('.solver-controls__sample-button').click()")

@@ -1,6 +1,9 @@
+// Build grouped mathematical keys and emit expression editing actions.
 import { icon } from "../../js/icons.js";
 
+// Insert.
 const insert = (label, text = label, accessibleLabel = label) => ({ label, text, accessibleLabel, type: "insert" });
+// Action.
 const action = (name, iconName, accessibleLabel) => ({ type: name, iconName, accessibleLabel });
 
 const GROUPS = {
@@ -34,6 +37,7 @@ const NUMPAD = [
   insert("0"), insert("."), action("left", "left", "Move cursor left"), action("right", "right", "Move cursor right"), action("enter", "enter", "Open solver controls"),
 ];
 
+// Create math keyboard.
 export function createMathKeyboard({ onAction, onClose } = {}) {
   const events = new AbortController();
   const prefix = `math-keyboard-${crypto.randomUUID()}`;
@@ -59,6 +63,7 @@ export function createMathKeyboard({ onAction, onClose } = {}) {
     return button;
   }
 
+  // Activate.
   function activate(id) {
     for (const [key, button] of tabButtons) {
       button.setAttribute("aria-selected", String(key === id));
@@ -76,7 +81,9 @@ export function createMathKeyboard({ onAction, onClose } = {}) {
     button.setAttribute("aria-controls", functions.id);
     button.setAttribute("aria-label", group.name);
     button.textContent = group.label;
+    // Handle the click event and update local component state.
     button.addEventListener("click", () => activate(id), { signal: events.signal });
+    // Handle the keydown event and update local component state.
     button.addEventListener("keydown", event => {
       const ids = Object.keys(GROUPS);
       let target;
@@ -93,14 +100,17 @@ export function createMathKeyboard({ onAction, onClose } = {}) {
   
   numpad.append(...NUMPAD.map(makeKey));
   activate("numbers");
+  // Handle the pointerdown event and update local component state.
   element.addEventListener("pointerdown", event => {
-    // A click must not steal the textarea's selection. Tab navigation still works.
     if (event.target.closest(".math-keyboard__key")) event.preventDefault();
   }, { signal: events.signal });
+  // Handle the click event and update local component state.
   element.addEventListener("click", event => {
     const button = event.target.closest(".math-keyboard__key");
     if (button) onAction?.({ type: button.dataset.action, text: button.dataset.text });
   }, { signal: events.signal });
+  // Handle the click event and update local component state.
   element.querySelector(".math-keyboard__close").addEventListener("click", () => onClose?.(), { signal: events.signal });
+  // Release the resources and state owned by this instance.
   return { element, destroy() { events.abort(); element.remove(); } };
 }

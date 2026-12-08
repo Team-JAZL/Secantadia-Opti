@@ -1,3 +1,4 @@
+// Define method defaults, visible parameters and invariant iteration columns.
 export const DEFAULT_METHOD = "secant";
 export const DEFAULT_PARAMETERS = Object.freeze({ x0: "2", x1: "3", tolerance: "0.000001" });
 export const PARAMETER_FIELDS = Object.freeze({
@@ -18,6 +19,7 @@ export const METHODS = Object.freeze({
       { key: "xi2", label: "xᵢ₊₂" },
       { key: "error", label: "|xᵢ₊₂ − xᵢ₊₁|", title: "Absolute change from the previous estimate to the new Secant estimate" },
       { key: "withinTolerance", label: "Tolerance" },
+    // Map each input to its presentation value.
     ].map(column => Object.freeze(column))),
   },
   newton: {
@@ -31,12 +33,15 @@ export const METHODS = Object.freeze({
       { key: "xi1", label: "xᵢ₊₁" },
       { key: "error", label: "|xᵢ₊₁ − xᵢ|", title: "Absolute change from the previous estimate to the new Newton–Raphson estimate" },
       { key: "withinTolerance", label: "Tolerance" },
+    // Map each input to its presentation value.
     ].map(column => Object.freeze(column))),
   },
 });
 
+// Create iteration columns.
 export function createIterationColumns(method, tolerance) {
   if (!METHODS[method]) throw new Error("Unknown root-finding method.");
+  // Map each input to its presentation value.
   return METHODS[method].iterationColumns.map(column => column.key === "withinTolerance"
     ? { ...column, label: String(tolerance), title: `TRUE when the absolute step is less than the tolerance ${tolerance}` }
     : { ...column });

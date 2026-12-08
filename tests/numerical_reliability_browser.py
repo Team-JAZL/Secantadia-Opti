@@ -1,10 +1,8 @@
-"""Phase 09: scale-aware warnings and abnormal-stop presentation in Chromium.
-
-Run Flask first, then python tests/numerical_reliability_browser.py.
-"""
+# Phase 09: scale-aware warnings and abnormal-stop presentation in Chromium.
 from browser_smoke import Browser, check_static_assets
 
 
+# Check reliability presentation.
 def check_reliability_presentation(browser):
     result = browser.js("""(async () => {
       const {createResultSummary}=await import('/static/components/result-summary/result-summary.js');

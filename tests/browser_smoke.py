@@ -1,8 +1,4 @@
-"""Real Chromium smoke checks; no frontend build tools or solver required.
-
-Run the Flask server first, then: python tests/browser_smoke.py
-Test dependency: python -m pip install -r requirements.txt
-"""
+# Real Chromium smoke checks; no frontend build tools or solver required.
 import base64
 import json
 import os
@@ -22,6 +18,7 @@ BASE_URL = os.environ.get("SECANTADIA_TEST_URL", "http://127.0.0.1:5000")
 ARTIFACTS = ROOT / ".artifacts"
 
 
+# Check static assets.
 def check_static_assets():
     with urlopen(BASE_URL) as response:
         assert response.status == 200
@@ -38,12 +35,14 @@ def check_static_assets():
     print(f"PASS: Flask page and {len(files)} stylesheet/module assets")
 
 
+# Browser binary.
 def browser_binary():
     candidates = [os.environ.get("BROWSER_BINARY"), shutil.which("chromium"), shutil.which("google-chrome"), shutil.which("msedge"), r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"]
     return next((path for path in candidates if path and Path(path).is_file()), None)
 
 
 class Browser:
+    # Start an isolated browser session and wait for the workspace.
     def __enter__(self):
         binary = browser_binary()
         if not binary:
@@ -88,6 +87,7 @@ class Browser:
             self.close()
             raise
 
+    # Dispatch a debugging protocol request and collect browser errors.
     def call(self, method, params=None):
         self.counter += 1
         request_id = self.counter
@@ -98,8 +98,6 @@ class Browser:
                 self.errors.append(message["params"]["exceptionDetails"])
             if message.get("method") == "Network.responseReceived":
                 response = message["params"]["response"]
-                # User syntax/domain validation is handled by the UI. Asset and
-                # unexpected server failures must still fail the browser check.
                 if response["status"] >= 400 and not (response["status"] == 400 and "/api/" in response["url"]):
                     self.errors.append(response)
             if message.get("method") == "Network.loadingFailed" and not message["params"].get("canceled"):
@@ -109,16 +107,19 @@ class Browser:
                     raise AssertionError(message["error"])
                 return message.get("result", {})
 
+    # Evaluate a browser expression and return its result.
     def js(self, expression):
         result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True})
         if "exceptionDetails" in result:
             raise AssertionError(result["exceptionDetails"])
         return result["result"].get("value")
 
+    # Settle.
     def settle(self):
         self.call("Page.bringToFront")
         self.js("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
 
+    # Wait for.
     def wait_for(self, expression, timeout=10):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -127,14 +128,17 @@ class Browser:
             time.sleep(.03)
         raise AssertionError(f"Timed out: {expression}")
 
+    # Viewport.
     def viewport(self, width, height):
         self.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
 
+    # Screenshot.
     def screenshot(self, name):
         ARTIFACTS.mkdir(exist_ok=True)
         result = self.call("Page.captureScreenshot", {"format": "png"})
         (ARTIFACTS / name).write_bytes(base64.b64decode(result["data"]))
 
+    # Close.
     def close(self):
         if hasattr(self, "socket"):
             try:
@@ -152,10 +156,12 @@ class Browser:
         if hasattr(self, "profile"):
             self.profile.cleanup()
 
+    # Release the browser session after the check.
     def __exit__(self, *_):
         self.close()
 
 
+# Check workspace.
 def check_workspace(browser):
     b = browser
     assert b.js("document.querySelector('.app-header__brand').textContent.includes('Secantadia')")
@@ -163,7 +169,6 @@ def check_workspace(browser):
     assert b.js("document.querySelector('.function-graph__status').textContent.includes('Enter a function')")
     assert b.js("document.documentElement.scrollWidth === innerWidth")
 
-    # Physical typing, selection replacement and virtual keyboard pointer focus.
     b.js("document.querySelector('textarea').focus()")
     b.call("Input.insertText", {"text": "x^3 - 2*x - 5"})
     b.js("const input = document.querySelector('textarea'); input.setSelectionRange(0, 3); input.dispatchEvent(new Event('select'))")
@@ -185,7 +190,6 @@ def check_workspace(browser):
     assert b.js("document.querySelector('.solver-controls__field--x1 input').value === '4.5'")
     print("PASS: Panel navigation, method-specific fields and retained initial guesses")
 
-    # Empty, non-finite and non-positive tolerance fields are rejected locally.
     for field, value in [("x0", ""), ("x0", "Infinity"), ("x1", "NaN"), ("tolerance", "0"), ("tolerance", "-1"), ("tolerance", "Infinity")]:
         b.js(f"(() => {{ const field = document.querySelector('.solver-controls__field--{field} input'); field.value={json.dumps(value)}; field.dispatchEvent(new Event('input', {{bubbles:true}})); document.querySelector('.solver-controls__calculate').click(); }})()")
         assert b.js(f"document.querySelector('.solver-controls__field--{field} input').getAttribute('aria-invalid') === 'true'"), (field, value)
@@ -197,7 +201,6 @@ def check_workspace(browser):
     assert b.js("document.querySelector('textarea').getAttribute('aria-invalid') === 'true' && !document.querySelector('[data-panel=function]').hidden")
     print("PASS: Numeric validation, empty-expression validation, reset and real backend calculation")
 
-    # Canvas changes are compared within the page instead of exporting pixel data.
     b.js("window.graphBefore = document.querySelector('canvas').toDataURL(); document.querySelector('[data-action=in]').click()")
     b.settle()
     assert b.js("graphBefore !== document.querySelector('canvas').toDataURL()")
@@ -262,6 +265,7 @@ def check_workspace(browser):
     print("PASS: 390px and 320px layouts, usable mobile graph and internal keyboard scrolling")
 
 
+# Check tolerance only contract.
 def check_tolerance_only_contract(browser):
     result = browser.js("""(async () => {
       const {DEFAULT_METHOD, DEFAULT_PARAMETERS, METHODS, PARAMETER_FIELDS} = await import('/static/features/calculator/method-config.js');
@@ -325,6 +329,7 @@ def check_tolerance_only_contract(browser):
     print("PASS: Tolerance-only controls, defaults, sample/reset state, hidden guess preservation and HTTP payload rejection")
 
 
+# Check sample calculations.
 def check_sample_calculations(browser):
     b = browser
     b.viewport(958, 911)
@@ -362,7 +367,6 @@ def check_sample_calculations(browser):
     assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth")
     b.screenshot("sample-newton-iterations.png")
     assert b.js("(async()=>{const {createIterationColumns}=await import('/static/features/calculator/method-config.js');const columns=createIterationColumns('newton','0.0001');columns[0].label='changed';return columns.at(-1).label==='0.0001'&&columns.at(-1).title.includes('0.0001')&&createIterationColumns('newton','0.001')[0].label==='Iteration'})()")
-    # Normal Calculate still uses the real adapter rather than the sample provider.
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); document.querySelector('.solver-controls__calculate').click()")
     b.wait_for("document.querySelector('.result-summary').dataset.status==='success'")
     assert b.js("document.querySelector('.result-summary__notice').hidden")
@@ -373,6 +377,7 @@ def check_sample_calculations(browser):
     print("PASS: Full-width spreadsheet tables for Secant/Newton, restored solver width, derivative values, tolerance checks, sample provenance and reset")
 
 
+# Check iteration panel layout.
 def check_iteration_panel_layout(browser):
     b = browser
     b.viewport(1100, 850)
@@ -386,7 +391,6 @@ def check_iteration_panel_layout(browser):
                 b.settle()
                 assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth && document.documentElement.scrollWidth===innerWidth"), (method, position, density)
                 assert b.js("document.querySelector('.result-summary').dataset.status==='success' && document.querySelector('textarea').value==='x^3 - 2*x - 5'")
-    # The right-hand divider can widen the table without changing other panels.
     width = b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width")
     b.js("document.querySelector('.workspace__resize').focus()")
     b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "ArrowLeft", "code": "ArrowLeft"})
@@ -407,8 +411,8 @@ def check_iteration_panel_layout(browser):
     print("PASS: Iterations auto-fit for both methods, panel positions and densities; independent resizing, collapse and mobile fallback")
 
 
+# Check components.
 def check_components(browser):
-    # Isolated instances verify portability, cleanup, gaps and async stale-response protection.
     result = browser.js("""(async () => {
       const {createFunctionEditor} = await import('/static/components/function-editor/function-editor.js');
       const {createFunctionGraph} = await import('/static/components/function-graph/function-graph.js');

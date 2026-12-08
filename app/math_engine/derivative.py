@@ -1,10 +1,4 @@
-"""Compile d/dx from the existing restricted AST, without a second parser.
-
-All approved functions have exact rules. General/fractional powers use their
-positive-base real branch. abs at zero is conservative, except for arguments
-proven nonnegative by the small structural proof below. No limit calculation,
-cancellation, or finite-difference approximation is attempted.
-"""
+# Compile d/dx from the existing restricted AST, without a second parser.
 from .derivative_ast import (
     ONE, ZERO, add, call, divide, multiply, negate, power, subtract,
 )
@@ -15,6 +9,7 @@ from .expression_evaluation import CompiledFunction, _evaluate
 from .expressions import CompiledExpression
 
 
+# Determine whether an expression tree is independent of x.
 def _constant(node: Node) -> bool:
     if isinstance(node, Number):
         return True
@@ -27,17 +22,17 @@ def _constant(node: Node) -> bool:
     return _constant(node.argument)
 
 
+# Evaluate an x-independent subtree without rewriting its original domain.
 def _constant_value(node: Node) -> float | None:
     if _constant(node):
         try:
             return _evaluate(node, 0.0)
         except ExpressionDomainError:
-            # Keep invalid constants as per-point errors from the original
-            # expression; compilation itself does not decide its domain.
             pass
     return None
 
 
+# Recognize the supported structural proofs of nonnegative expressions.
 def _nonnegative(node: Node) -> bool:
     constant = _constant_value(node)
     if constant is not None:
@@ -58,20 +53,18 @@ def _nonnegative(node: Node) -> bool:
 
 
 class _Compiler:
+    # Initialize the instance and its validated dependencies.
     def __init__(self) -> None:
         self.restrictions: list[DerivativeRestriction] = []
 
+    # Record a bounded derivative branch restriction for later evaluation.
     def require(self, kind: RestrictionKind, argument: Node) -> None:
         restriction = DerivativeRestriction(kind, argument)
         if restriction not in self.restrictions:
             self.restrictions.append(restriction)
 
+    # Preserve branch restrictions even inside discarded zero factors.
     def check_power_domains(self, node: Node) -> None:
-        """Preserve branch restrictions even inside discarded zero factors.
-
-        For example, 0*((-2)^x) is only evaluable at isolated integer x;
-        reducing its derivative to zero cannot establish a real derivative.
-        """
         if isinstance(node, Binary):
             if node.operator == "^" and not _constant(node):
                 exponent = _constant_value(node.right)
@@ -85,6 +78,7 @@ class _Compiler:
         elif isinstance(node, Call):
             self.check_power_domains(node.argument)
 
+    # Apply symbolic rules to the validated expression subtree.
     def differentiate(self, node: Node) -> Node:
         if _constant(node):
             return ZERO
@@ -110,6 +104,7 @@ class _Compiler:
             return self.chain_rule(node)
         raise UnsupportedDerivativeError("No symbolic derivative rule exists for this expression node.")
 
+    # Differentiate a power while preserving supported real-branch restrictions.
     def power_rule(self, u: Node, v: Node) -> Node:
         exponent = _constant_value(v)
         if exponent is not None:
@@ -121,8 +116,6 @@ class _Compiler:
                 self.require("power_positive", u)
             return multiply(multiply(Number(exponent), power(u, Number(exponent - 1))), self.differentiate(u))
         base = _constant_value(u)
-        # 0^v is locally constant wherever the original expression is valid;
-        # 1^v is constant even if v itself has a nondifferentiable point.
         if base in (0, 1):
             return ZERO
         self.require("power_positive", u)
@@ -132,6 +125,7 @@ class _Compiler:
         du = self.differentiate(u)
         return multiply(power(u, v), add(multiply(dv, call("ln", u)), divide(multiply(v, du), u)))
 
+    # Differentiate an allowlisted function and its inner expression.
     def chain_rule(self, node: Call) -> Node:
         u = node.argument
         du = self.differentiate(u)
@@ -158,8 +152,8 @@ class _Compiler:
         raise UnsupportedDerivativeError(f"No symbolic derivative rule exists for {node.name}.")
 
 
+# Validate and snapshot the supplied AST, then build one reusable formula.
 def compile_derivative(expression: CompiledExpression) -> CompiledDerivative:
-    """Validate and snapshot the supplied AST, then build one reusable formula."""
     original = CompiledFunction(expression.source, expression.ast)
     compiler = _Compiler()
     compiler.check_power_domains(original.ast)
@@ -169,6 +163,6 @@ def compile_derivative(expression: CompiledExpression) -> CompiledDerivative:
 
 
 class SymbolicDifferentiator:
-    """Implementation of the foundation's Differentiator protocol."""
+    # Apply symbolic rules to the validated expression subtree.
     def differentiate(self, expression: CompiledExpression, /) -> CompiledDerivative:
         return compile_derivative(expression)

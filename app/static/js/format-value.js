@@ -2,6 +2,7 @@
 const decimal = new Intl.NumberFormat("en", { useGrouping: false, maximumFractionDigits: 9 });
 const scientific = new Intl.NumberFormat("en", { useGrouping: false, notation: "scientific", maximumFractionDigits: 6 });
 
+// Format display values while retaining unrounded numerical state.
 export function formatValue(value) {
   if (value == null) return "—";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";

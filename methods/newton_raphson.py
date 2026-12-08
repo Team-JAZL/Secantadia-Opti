@@ -1,4 +1,4 @@
-"""Pure Newton recurrence over prepared callables; no differentiation rules."""
+# Pure Newton recurrence over prepared callables; no differentiation rules.
 from math import isfinite
 
 from app.math_engine.contracts import NewtonStep, ResidualQuality, SolverResult, StopCode
@@ -15,14 +15,8 @@ from app.math_engine.numerical_guards import (
 )
 
 
+# Evaluate f first; an exact root needs no derivative or completed update.
 def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float, tolerance: float) -> SolverResult:
-    """Evaluate f first; an exact root needs no derivative or completed update.
-
-    Only finite updates with a valid candidate function value enter the trace.
-    Failed attempts retain the last valid iterate and never claim convergence.
-    Compiled functions reject detectable underflow; other callables must signal
-    their own underflow, since a bare zero cannot identify its origin.
-    """
     try:
         validate_tolerance(tolerance)
         initial = finite_real_input(x0)
@@ -37,6 +31,7 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
     evaluator = function.evaluate_for_solver if isinstance(function, CompiledFunction) else function
     derivative_evaluator = derivative.evaluate_for_solver if isinstance(derivative, CompiledDerivative) else derivative
 
+    # Build a terminal result from the last valid estimate and completed trace.
     def finish(code: StopCode, reason: str | None = None) -> SolverResult:
         quality = residual_quality(value, tolerance, reference_scale=reference_scale)
         reason = stopping_reason(code, reason, quality=quality)
@@ -47,6 +42,7 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
             quality,
         )
 
+    # Evaluate this value through the checked finite real path.
     def evaluate(x: float) -> float:
         guard.before_evaluation()
         try:
@@ -54,6 +50,7 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
         except (OverflowError, ZeroDivisionError) as error:
             raise NumericalAbort(StopCode.INVALID_UPDATE, "Function evaluation failed finite real arithmetic.") from error
 
+    # Evaluate the prepared symbolic slope and preserve derivative failures.
     def evaluate_derivative(x: float) -> float:
         guard.before_evaluation()
         try:

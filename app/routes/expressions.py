@@ -1,4 +1,4 @@
-"""Viewport sampling HTTP boundary; all mathematics stays in services."""
+# Viewport sampling HTTP boundary; all mathematics stays in services.
 from flask import Blueprint, jsonify
 
 from app.math_engine.errors import ExpressionError
@@ -9,6 +9,7 @@ from app.services.sampling_service import SamplingRequestError, parse_sample_req
 expressions = Blueprint("expressions", __name__)
 
 
+# Adapt the sampling HTTP request to the viewport sampling service.
 @expressions.post("/api/sample")
 def sample():
     try:

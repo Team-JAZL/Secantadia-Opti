@@ -1,4 +1,4 @@
-"""Pure Secant recurrence over a prepared real evaluator; no bracket or fallback."""
+# Pure Secant recurrence over a prepared real evaluator; no bracket or fallback.
 from math import isfinite
 
 from app.math_engine.contracts import ResidualQuality, SecantStep, SolverResult, StopCode
@@ -12,15 +12,8 @@ from app.math_engine.numerical_guards import (
 from app.math_engine.secant_arithmetic import secant_candidate
 
 
+# Validate first, then evaluate x0 before x1; initial roots have zero rows.
 def solve_secant(function: RealFunction, *, x0: float, x1: float, tolerance: float) -> SolverResult:
-    """Validate first, then evaluate x0 before x1; initial roots have zero rows.
-
-    Each subsequent candidate is evaluated once. Only complete finite updates
-    enter the trace; failed attempts preserve the last successfully evaluated
-    estimate. Compiled functions report detectable underflow through their
-    checked evaluation path. Other callables must report their own underflow;
-    a bare floating-point zero contains no information about its origin.
-    """
     try:
         validate_tolerance(tolerance)
         previous, current_input = finite_real_input(x0), finite_real_input(x1)
@@ -34,6 +27,7 @@ def solve_secant(function: RealFunction, *, x0: float, x1: float, tolerance: flo
     reference_scale = None
     evaluator = function.evaluate_for_solver if isinstance(function, CompiledFunction) else function
 
+    # Build a terminal result from the last valid estimate and completed trace.
     def finish(code: StopCode, reason: str | None = None) -> SolverResult:
         quality = residual_quality(value, tolerance, reference_scale=reference_scale)
         reason = stopping_reason(code, reason, quality=quality)
@@ -43,6 +37,7 @@ def solve_secant(function: RealFunction, *, x0: float, x1: float, tolerance: flo
             tuple(trace), trace[-1].error if trace else None, quality,
         )
 
+    # Evaluate this value through the checked finite real path.
     def evaluate(x: float) -> float:
         guard.before_evaluation()
         try:

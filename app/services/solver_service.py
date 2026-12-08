@@ -1,11 +1,11 @@
-"""Public input boundary and compile-once root-finding orchestration."""
+# Public input boundary and compile-once root-finding orchestration.
 from dataclasses import dataclass
 
 from app.math_engine.contracts import Method, SolverResult, StopCode
 from app.math_engine.errors import ExpressionDomainError
 from app.math_engine.numerical_guards import EXPRESSION_LENGTH_CEILING, finite_real_input
 from app.services.expression_service import prepare_derivative, prepare_expression
-from app.services.solver_serialization import serialize_iteration_rows  # Public compatibility import.
+from app.services.solver_serialization import serialize_iteration_rows
 from methods.newton_raphson import solve_newton as newton_recurrence
 from methods.secant import solve_secant as secant_recurrence
 
@@ -13,6 +13,7 @@ from methods.secant import solve_secant as secant_recurrence
 class SolverRequestError(ValueError):
     status_code = 400
 
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason: str, *, field: str | None = None):
         super().__init__(reason)
         self.code = "invalid_solver_request"
@@ -29,6 +30,7 @@ class SolveRequest:
     x1: float | None = None
 
 
+# Read a finite method parameter and require a positive tolerance.
 def _number(parameters: dict, field: str) -> float:
     raw = parameters.get(field)
     try:
@@ -40,6 +42,7 @@ def _number(parameters: dict, field: str) -> float:
     return value
 
 
+# Reject unsupported inputs before compiling an expression or solving.
 def _reject_extra_fields(data: dict, allowed: set[str]) -> None:
     if data.keys() - allowed:
         raise SolverRequestError(
@@ -48,8 +51,8 @@ def _reject_extra_fields(data: dict, allowed: set[str]) -> None:
         )
 
 
+# Validate an allowlist, including direct/legacy clients; never pass budgets.
 def parse_solve_request(payload: object) -> SolveRequest:
-    """Validate an allowlist, including direct/legacy clients; never pass budgets."""
     if not isinstance(payload, dict):
         raise SolverRequestError("The solver request must be a JSON object.")
     _reject_extra_fields(payload, {"expression", "method", "parameters"})
@@ -73,23 +76,21 @@ def parse_solve_request(payload: object) -> SolveRequest:
     )
 
 
+# Use the shared expression service and prepare d/dx on the first update.
 def solve_newton(request: SolveRequest) -> SolverResult:
-    """Use the shared expression service and prepare d/dx on the first update.
-
-    The lazy callable preserves exact-root termination even when differentiation
-    would be unsupported or exceed its resource policy.
-    """
     if request.method != "newton":
         raise SolverRequestError("A Newton solve requires method=newton.", field="method")
     return _solve_prepared(request, prepare_expression(request.expression))
 
 
+# Dispatch one compiled expression to the selected pure recurrence.
 def _solve_prepared(request, expression, function=None):
     function = expression if function is None else function
     if request.method == "secant":
         return secant_recurrence(function, x0=request.x0, x1=request.x1, tolerance=request.tolerance)
     derivative = None
 
+    # Evaluate the prepared symbolic slope and preserve derivative failures.
     def evaluate_derivative(x: float) -> float:
         nonlocal derivative
         if derivative is None:
@@ -99,19 +100,15 @@ def _solve_prepared(request, expression, function=None):
     return newton_recurrence(function, evaluate_derivative, x0=request.x0, tolerance=request.tolerance)
 
 
+# Compile f once and reuse its checked evaluator; no derivative is needed.
 def solve_secant(request: SolveRequest) -> SolverResult:
-    """Compile f once and reuse its checked evaluator; no derivative is needed."""
     if request.method != "secant":
         raise SolverRequestError("A Secant solve requires method=secant.", field="method")
     return _solve_prepared(request, prepare_expression(request.expression))
 
 
+# Record initial values from the same checked evaluations used by the solve.
 def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list[dict]]:
-    """Record initial values from the same checked evaluations used by the solve.
-
-    An exact x0 root can short-circuit Secant before x1 is visited. Evaluate that
-    remaining initial point once for display, without running another solve.
-    """
     expression = prepare_expression(request.expression)
     initial = {"x0": request.x0}
     if request.method == "secant":
@@ -119,6 +116,7 @@ def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list
     values = {}
     attempted = set()
 
+    # Evaluate this value through the checked finite real path.
     def evaluate(x):
         attempted.add(x)
         value = expression.evaluate_for_solver(x)
@@ -134,6 +132,6 @@ def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list
             try:
                 evaluate(x)
             except ExpressionDomainError:
-                pass  # Undefined initial points have no drawable coordinates.
+                pass
     points = [{"x": x, "y": values[x], "role": role} for role, x in initial.items() if x in values]
     return result, points

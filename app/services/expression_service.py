@@ -1,9 +1,4 @@
-"""Expression preparation and bounded point evaluation, independent of HTTP.
-
-Solvers and graph orchestration share prepare_expression.
-Point samples preserve domain failures; they are not a continuity-aware graph
-polyline; the separate viewport sampler inserts suspected discontinuity gaps.
-"""
+# Expression preparation and bounded point evaluation, independent of HTTP.
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -22,27 +17,23 @@ class ExpressionSample:
     reason: str | None = None
 
 
+# Validate syntax and compile without testing or simplifying the domain.
 def prepare_expression(source: str) -> CompiledExpression:
-    """Validate syntax and compile without testing or simplifying the domain."""
     return compile_expression(source)
 
 
+# Evaluate an already prepared expression without parsing it again.
 def evaluate_expression(expression: CompiledExpression, x: float) -> float:
-    """Evaluate an already prepared expression without parsing it again."""
     return expression(x)
 
 
+# Compile d/dx once from the prepared tree, retaining its original domain.
 def prepare_derivative(expression: CompiledExpression) -> CompiledDerivative:
-    """Compile d/dx once from the prepared tree, retaining its original domain."""
     return compile_derivative(expression)
 
 
+# Evaluate a bounded iterable once, retaining each point's domain failure.
 def sample_expression(expression: CompiledExpression, xs: Iterable[float]) -> tuple[ExpressionSample, ...]:
-    """Evaluate a bounded iterable once, retaining each point's domain failure.
-
-    Invalid/nonfinite x values fail the request. A valid x outside the function
-    domain yields a sample with value=None and a structured error instead.
-    """
     samples: list[ExpressionSample] = []
     for x in xs:
         if len(samples) >= SAMPLING_POINT_CEILING:

@@ -1,19 +1,12 @@
-"""Scale-aware Secant arithmetic, with no evaluation or stopping decisions."""
+# Scale-aware Secant arithmetic, with no evaluation or stopping decisions.
 from math import frexp, isfinite, ldexp
 
 from .contracts import StopCode
 from .numerical_guards import NumericalAbort, secant_denominator
 
 
+# Compute the ordinary secant intercept using the smaller-residual anchor.
 def secant_candidate(x0: float, x1: float, f0: float, f1: float) -> float:
-    """Compute the ordinary secant intercept using the smaller-residual anchor.
-
-    Power-of-two scaling avoids overflowing f1-f0 or the step's intermediate
-    product. Keeping mantissas and exponents separate also avoids losing a tiny
-    function value before it is multiplied by a large distance. This changes
-    only floating-point evaluation order, never the mathematical recurrence.
-    Inputs are finite, distinct estimates with nonzero, already cached values.
-    """
     function_exponent = max(frexp(f0)[1], frexp(f1)[1])
     scaled0 = ldexp(f0, -function_exponent)
     scaled1 = ldexp(f1, -function_exponent)
@@ -23,7 +16,6 @@ def secant_candidate(x0: float, x1: float, f0: float, f1: float) -> float:
     if isfinite(distance):
         distance_mantissa, distance_exponent = frexp(distance)
     else:
-        # A distance may overflow even when its resulting intercept is finite.
         exponent = max(frexp(x0)[1], frexp(x1)[1])
         distance_mantissa, distance_exponent = frexp(ldexp(x1, -exponent) - ldexp(x0, -exponent))
         distance_exponent += exponent

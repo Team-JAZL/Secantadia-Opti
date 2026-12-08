@@ -1,3 +1,4 @@
+// Schedule graph sampling and keep curve and calculation marker lifetimes separate.
 import { ApiRequestError } from "../../js/api.js";
 
 // Sampling owns curve data; calculation markers have an independent lifetime.
@@ -9,9 +10,12 @@ export function createWorkspacePlot({ api, graph, editor }) {
   let samplingMarkers = [];
   let calculationMarkers = [];
 
+  // Render markers.
   function renderMarkers() { graph.setMarkers([...samplingMarkers, ...calculationMarkers]); }
   return {
+    // Set calculation markers.
     setCalculationMarkers(markers) { calculationMarkers = markers; renderMarkers(); },
+    // Schedule.
     schedule({ expression, viewport }, { clear = false } = {}) {
       clearTimeout(timer);
       request?.abort();
@@ -25,11 +29,10 @@ export function createWorkspacePlot({ api, graph, editor }) {
       if (!api.capabilities.sampling) { graph.setStatus("Expression plotting is not connected yet"); return; }
       if (!viewport) return;
       graph.setStatus("Sampling function…");
+      // Run the callback for this operation.
       timer = setTimeout(async () => {
         request = new AbortController();
         try {
-          // Keep a horizontal margin for panel/layout resizes without fetching
-          // on appearance changes. Window resizes still request a fresh view.
           const span = viewport.xMax - viewport.xMin;
           const padded = { ...viewport, xMin: viewport.xMin - span / 2, xMax: viewport.xMax + span / 2 };
           const sampleViewport = Number.isFinite(padded.xMax - padded.xMin) ? padded : viewport;
@@ -38,6 +41,7 @@ export function createWorkspacePlot({ api, graph, editor }) {
           graph.setSeries(data.series);
           samplingMarkers = data.markers || [];
           renderMarkers();
+          // Check entries against the required condition.
           const hasVisibleSamples = data.series.some(item => item.points.some(point => point && point.x >= viewport.xMin && point.x <= viewport.xMax));
           graph.setStatus(hasVisibleSamples ? "" : "No plottable samples in this view");
           editor.setError("", "sampling");
@@ -52,6 +56,7 @@ export function createWorkspacePlot({ api, graph, editor }) {
         }
       }, 250);
     },
+    // Release the resources and state owned by this instance.
     destroy() { destroyed = true; version++; clearTimeout(timer); request?.abort(); },
   };
 }

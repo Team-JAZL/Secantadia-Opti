@@ -1,4 +1,4 @@
-"""Consistent JSON translation for validated service failures."""
+# Consistent JSON translation for validated service failures.
 from flask import jsonify, request
 from werkzeug.exceptions import BadRequest, HTTPException
 
@@ -7,13 +7,14 @@ class ApiRequestError(ValueError):
     code = "invalid_json"
     status_code = 400
 
+    # Initialize the instance and its validated dependencies.
     def __init__(self, reason):
         super().__init__(reason)
         self.reason = reason
 
 
+# Do not silently treat malformed JSON or the wrong media type as null.
 def read_json_body():
-    """Do not silently treat malformed JSON or the wrong media type as null."""
     if not request.is_json:
         raise ApiRequestError("Send a JSON request with Content-Type: application/json.")
     try:
@@ -22,6 +23,7 @@ def read_json_body():
         raise ApiRequestError("The request body must contain valid JSON with finite numbers.") from error
 
 
+# Translate invalid request details into a structured JSON response.
 def invalid_request(error):
     code = getattr(error.code, "value", error.code)
     body = {"error": error.reason, "code": code}
@@ -34,7 +36,9 @@ def invalid_request(error):
     return jsonify(body), getattr(error, "status_code", 400)
 
 
+# Install consistent JSON error responses for API HTTP failures.
 def register_api_error_handlers(app):
+    # Return structured API errors while retaining ordinary page HTTP behavior.
     @app.errorhandler(HTTPException)
     def api_http_error(error):
         if not request.path.startswith("/api/"):
