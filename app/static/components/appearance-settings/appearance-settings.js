@@ -1,6 +1,8 @@
+// Build the appearance dialog and preserve keyboard focus during changes.
 import { ELEMENTS, MODES, PANEL_POSITIONS, DENSITIES } from "../../appearance/appearance-config.js";
 import { icon } from "../../js/icons.js";
 
+// Create appearance settings.
 export function createAppearanceSettings({ preferences, onChange, onReset, onClose } = {}) {
   const events = new AbortController();
   const id = `appearance-${crypto.randomUUID()}`;
@@ -39,6 +41,7 @@ export function createAppearanceSettings({ preferences, onChange, onReset, onClo
       preview.dataset.mode = mode.value;
       button.querySelector(".appearance-settings__preset-name").textContent = item.label;
       button.querySelector(".appearance-settings__preset-mode").textContent = mode.label;
+      // Handle the click event and update local component state.
       button.addEventListener("click", () => onChange?.({ element: item.value, mode: mode.value }), { signal: events.signal });
       grid.append(button);
       tiles.push({ button, element: item.value, mode: mode.value });
@@ -59,6 +62,7 @@ export function createAppearanceSettings({ preferences, onChange, onReset, onClo
       button.textContent = option.label;
       button.dataset.preference = key;
       button.dataset.value = option.value;
+      // Handle the click event and update local component state.
       button.addEventListener("click", () => onChange?.({ [key]: option.value }), { signal: events.signal });
       group.append(button);
       layoutControls.push({ button, key, value: option.value });
@@ -66,7 +70,9 @@ export function createAppearanceSettings({ preferences, onChange, onReset, onClo
     fieldset.append(legend, group);
     element.querySelector(".appearance-settings__layout").append(fieldset);
   }
+  // Handle the click event and update local component state.
   element.querySelector(".appearance-settings__close").addEventListener("click", () => element.close(), { signal: events.signal });
+  // Handle the click event and update local component state.
   element.querySelector(".appearance-settings__reset").addEventListener("click", () => onReset?.(), { signal: events.signal });
   // Native dialog provides modal focus containment and Escape/cancel behavior.
   element.addEventListener("close", () => {
@@ -75,6 +81,7 @@ export function createAppearanceSettings({ preferences, onChange, onReset, onClo
     returnFocus = null;
   }, { signal: events.signal });
 
+  // Apply the supplied values to this component or state instance.
   function update(next) {
     for (const tile of tiles) tile.button.setAttribute("aria-pressed", String(tile.element === next.element && tile.mode === next.mode));
     for (const control of layoutControls) control.button.setAttribute("aria-pressed", String(next[control.key] === control.value));
@@ -83,13 +90,16 @@ export function createAppearanceSettings({ preferences, onChange, onReset, onClo
   return {
     element,
     update,
+    // Open.
     open(opener = document.activeElement) {
       if (element.open) return;
       returnFocus = opener;
       element.showModal();
       element.querySelector('.appearance-settings__preset[aria-pressed="true"]')?.focus({ preventScroll: true });
     },
+    // Close.
     close() { element.close(); },
+    // Release the resources and state owned by this instance.
     destroy() { events.abort(); if (element.open) element.close(); element.remove(); returnFocus = null; },
   };
 }

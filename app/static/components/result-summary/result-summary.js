@@ -1,19 +1,25 @@
+// Present calculation status, signed residual, step outcome and update count.
 import { icon } from "../../js/icons.js";
+import { formatValue } from "../../js/format-value.js";
+import { residualAssessment, residualWarningMessage } from "../../features/calculator/residual-diagnostics.js";
 
+// Create result summary.
 export function createResultSummary() {
   const element = document.createElement("section");
   element.className = "result-summary";
   element.setAttribute("aria-label", "Calculation result");
   element.setAttribute("aria-live", "polite");
-  element.innerHTML = `<h3 class="result-summary__heading" tabindex="-1">Result</h3><p class="result-summary__notice" hidden></p><div class="result-summary__empty">${icon("graph")}<p></p></div><div class="result-summary__values" hidden><p class="result-summary__status"></p><dl></dl><p class="result-summary__reason"></p></div>`;
+  element.innerHTML = `<h3 class="result-summary__heading" tabindex="-1">Result</h3><p class="result-summary__notice" hidden></p><div class="result-summary__empty">${icon("graph")}<p></p></div><div class="result-summary__values" hidden><p class="result-summary__status"></p><dl></dl><p class="result-summary__reason"></p><p class="result-summary__warning" hidden></p></div>`;
   const empty = element.querySelector(".result-summary__empty");
   const values = element.querySelector(".result-summary__values");
   return {
     element,
+    // Scroll the calculation summary into view after loading a preview.
     reveal() {
       element.querySelector(".result-summary__heading").focus({ preventScroll: true });
       element.scrollIntoView({ block: "nearest" });
     },
+    // Apply the supplied values to this component or state instance.
     update({ status = "idle", result = null, message = "", notice = "" } = {}) {
       const hasResult = status === "success" && result;
       empty.hidden = Boolean(hasResult);
@@ -35,11 +41,16 @@ export function createResultSummary() {
         const term = document.createElement("dt");
         const detail = document.createElement("dd");
         term.textContent = label;
-        detail.textContent = String(value);
+        detail.textContent = formatValue(value);
+        if (typeof value === "number") detail.title = String(value);
         list.append(term, detail);
       }
       element.querySelector(".result-summary__reason").textContent = result.stoppingReason;
+      const warning = element.querySelector(".result-summary__warning");
+      warning.hidden = !(result.residualWarning ?? (residualAssessment(result) === false));
+      warning.textContent = warning.hidden ? "" : residualWarningMessage(result);
     },
+    // Release the resources and state owned by this instance.
     destroy() { element.remove(); },
   };
 }

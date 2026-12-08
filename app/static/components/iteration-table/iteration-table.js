@@ -1,5 +1,8 @@
+// Render method-supplied iteration rows with accessible overflow handling.
 import { icon } from "../../js/icons.js";
+import { formatValue } from "../../js/format-value.js";
 
+// Create iteration table.
 export function createIterationTable() {
   const element = document.createElement("section");
   element.className = "iteration-table";
@@ -8,21 +11,9 @@ export function createIterationTable() {
   const scroll = element.querySelector(".iteration-table__scroll");
   const hint = element.querySelector(".iteration-table__scroll-hint");
   let resetScrollPending = false;
-  const decimal = new Intl.NumberFormat("en", { useGrouping: false, maximumFractionDigits: 9 });
-  const scientific = new Intl.NumberFormat("en", { useGrouping: false, notation: "scientific", maximumFractionDigits: 6 });
-  function formatValue(value) {
-    if (value == null) return "—";
-    if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-    if (typeof value === "number" && Number.isFinite(value)) {
-      const magnitude = Math.abs(value);
-      return (magnitude !== 0 && (magnitude < 1e-6 || magnitude >= 1e9) ? scientific : decimal).format(value);
-    }
-    return String(value);
-  }
+  // Expose horizontal overflow guidance when the iteration table needs it.
   function updateOverflow() {
     if (scroll.hidden || scroll.clientWidth === 0) { hint.hidden = true; return; }
-    // Results often arrive while this panel is hidden. Reset only once it has a
-    // layout box, so a new method does not reopen at the previous table's end.
     if (resetScrollPending) { scroll.scrollLeft = 0; scroll.scrollTop = 0; resetScrollPending = false; }
     hint.hidden = scroll.scrollWidth <= scroll.clientWidth;
   }
@@ -30,6 +21,7 @@ export function createIterationTable() {
   observer.observe(scroll);
   return {
     element,
+    // Measure the width required to display all iteration columns.
     getPreferredWidth() {
       if (scroll.hidden || scroll.clientWidth === 0) return 0;
       const table = scroll.querySelector("table");
@@ -40,12 +32,14 @@ export function createIterationTable() {
       const style = getComputedStyle(element);
       return Math.ceil(width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight));
     },
-    setData(columns = [], rows = [], message = "", notice = "") {
+    // Render the supplied columns and rows without recalculating solver values.
+    setData(columns = [], rows = [], message = "", notice = "", emptyTitle = "No iterations yet") {
       empty.hidden = rows.length > 0;
       scroll.hidden = rows.length === 0;
       const noticeElement = element.querySelector(".iteration-table__notice");
-      noticeElement.textContent = rows.length ? notice : "";
-      noticeElement.hidden = !rows.length || !notice;
+      noticeElement.textContent = notice;
+      noticeElement.hidden = !notice;
+      empty.querySelector("h3").textContent = emptyTitle;
       empty.querySelector("p").textContent = message || "Run a calculation to follow the method, one step at a time.";
       const head = element.querySelector("thead");
       const body = element.querySelector("tbody");
@@ -61,6 +55,7 @@ export function createIterationTable() {
         header.append(cell);
       }
       head.append(header);
+      const fragment = document.createDocumentFragment();
       for (const row of rows) {
         const tr = document.createElement("tr");
         for (const column of columns) {
@@ -71,11 +66,13 @@ export function createIterationTable() {
           if (typeof value === "boolean") cell.dataset.boolean = String(value);
           tr.append(cell);
         }
-        body.append(tr);
+        fragment.append(tr);
       }
+      body.append(fragment);
       resetScrollPending = rows.length > 0;
       updateOverflow();
     },
+    // Release the resources and state owned by this instance.
     destroy() { observer.disconnect(); element.remove(); },
   };
 }

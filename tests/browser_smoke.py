@@ -1,8 +1,4 @@
-"""Real Chromium smoke checks; no frontend build tools or solver required.
-
-Run the Flask server first, then: python tests/browser_smoke.py
-Test dependency: python -m pip install -r requirements.txt
-"""
+# Real Chromium smoke checks; no frontend build tools or solver required.
 import base64
 import json
 import os
@@ -22,6 +18,7 @@ BASE_URL = os.environ.get("SECANTADIA_TEST_URL", "http://127.0.0.1:5000")
 ARTIFACTS = ROOT / ".artifacts"
 
 
+# Check static assets.
 def check_static_assets():
     with urlopen(BASE_URL) as response:
         assert response.status == 200
@@ -38,12 +35,14 @@ def check_static_assets():
     print(f"PASS: Flask page and {len(files)} stylesheet/module assets")
 
 
+# Browser binary.
 def browser_binary():
     candidates = [os.environ.get("BROWSER_BINARY"), shutil.which("chromium"), shutil.which("google-chrome"), shutil.which("msedge"), r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"]
     return next((path for path in candidates if path and Path(path).is_file()), None)
 
 
 class Browser:
+    # Start an isolated browser session and wait for the workspace.
     def __enter__(self):
         binary = browser_binary()
         if not binary:
@@ -88,6 +87,7 @@ class Browser:
             self.close()
             raise
 
+    # Dispatch a debugging protocol request and collect browser errors.
     def call(self, method, params=None):
         self.counter += 1
         request_id = self.counter
@@ -96,8 +96,10 @@ class Browser:
             message = json.loads(self.socket.recv(timeout=20))
             if message.get("method") == "Runtime.exceptionThrown":
                 self.errors.append(message["params"]["exceptionDetails"])
-            if message.get("method") == "Network.responseReceived" and message["params"]["response"]["status"] >= 400:
-                self.errors.append(message["params"]["response"])
+            if message.get("method") == "Network.responseReceived":
+                response = message["params"]["response"]
+                if response["status"] >= 400 and not (response["status"] == 400 and "/api/" in response["url"]):
+                    self.errors.append(response)
             if message.get("method") == "Network.loadingFailed" and not message["params"].get("canceled"):
                 self.errors.append(message["params"])
             if message.get("id") == request_id:
@@ -105,24 +107,38 @@ class Browser:
                     raise AssertionError(message["error"])
                 return message.get("result", {})
 
+    # Evaluate a browser expression and return its result.
     def js(self, expression):
         result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True})
         if "exceptionDetails" in result:
             raise AssertionError(result["exceptionDetails"])
         return result["result"].get("value")
 
+    # Settle.
     def settle(self):
         self.call("Page.bringToFront")
         self.js("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
 
+    # Wait for.
+    def wait_for(self, expression, timeout=10):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.js(expression):
+                return
+            time.sleep(.03)
+        raise AssertionError(f"Timed out: {expression}")
+
+    # Viewport.
     def viewport(self, width, height):
         self.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
 
+    # Screenshot.
     def screenshot(self, name):
         ARTIFACTS.mkdir(exist_ok=True)
         result = self.call("Page.captureScreenshot", {"format": "png"})
         (ARTIFACTS / name).write_bytes(base64.b64decode(result["data"]))
 
+    # Close.
     def close(self):
         if hasattr(self, "socket"):
             try:
@@ -140,18 +156,19 @@ class Browser:
         if hasattr(self, "profile"):
             self.profile.cleanup()
 
+    # Release the browser session after the check.
     def __exit__(self, *_):
         self.close()
 
 
+# Check workspace.
 def check_workspace(browser):
     b = browser
     assert b.js("document.querySelector('.app-header__brand').textContent.includes('Secantadia')")
     b.screenshot("desktop.png")
-    assert b.js("document.querySelector('.function-graph__status').textContent.includes('not connected')")
+    assert b.js("document.querySelector('.function-graph__status').textContent.includes('Enter a function')")
     assert b.js("document.documentElement.scrollWidth === innerWidth")
 
-    # Physical typing, selection replacement and virtual keyboard pointer focus.
     b.js("document.querySelector('textarea').focus()")
     b.call("Input.insertText", {"text": "x^3 - 2*x - 5"})
     b.js("const input = document.querySelector('textarea'); input.setSelectionRange(0, 3); input.dispatchEvent(new Event('select'))")
@@ -173,18 +190,17 @@ def check_workspace(browser):
     assert b.js("document.querySelector('.solver-controls__field--x1 input').value === '4.5'")
     print("PASS: Panel navigation, method-specific fields and retained initial guesses")
 
-    # Empty, non-finite, negative and non-integer fields are rejected locally.
-    for field, value in [("x0", ""), ("x0", "Infinity"), ("tolerance", "0"), ("tolerance", "-1"), ("maxIterations", "2.5")]:
+    for field, value in [("x0", ""), ("x0", "Infinity"), ("x1", "NaN"), ("tolerance", "0"), ("tolerance", "-1"), ("tolerance", "Infinity")]:
         b.js(f"(() => {{ const field = document.querySelector('.solver-controls__field--{field} input'); field.value={json.dumps(value)}; field.dispatchEvent(new Event('input', {{bubbles:true}})); document.querySelector('.solver-controls__calculate').click(); }})()")
         assert b.js(f"document.querySelector('.solver-controls__field--{field} input').getAttribute('aria-invalid') === 'true'"), (field, value)
         b.js("document.querySelector('.solver-controls__reset').click(); document.querySelectorAll('.navigation-rail__item')[0].click(); document.querySelector('.function-editor__examples button').click(); document.querySelectorAll('.navigation-rail__item')[1].click()")
     b.js("document.querySelector('.solver-controls__calculate').click()")
-    assert b.js("document.querySelector('.result-summary').dataset.status === 'unavailable' && document.querySelector('.result-summary').textContent.includes('no calculation has been run')")
+    b.wait_for("document.querySelector('.result-summary').dataset.status === 'success'")
+    assert b.js("document.querySelector('.result-summary').textContent.includes('Converged')")
     b.js("document.querySelector('.solver-controls__reset').click(); document.querySelector('.solver-controls__calculate').click()")
     assert b.js("document.querySelector('textarea').getAttribute('aria-invalid') === 'true' && !document.querySelector('[data-panel=function]').hidden")
-    print("PASS: Numeric validation, empty-expression validation, reset and truthful unavailable result")
+    print("PASS: Numeric validation, empty-expression validation, reset and real backend calculation")
 
-    # Canvas changes are compared within the page instead of exporting pixel data.
     b.js("window.graphBefore = document.querySelector('canvas').toDataURL(); document.querySelector('[data-action=in]').click()")
     b.settle()
     assert b.js("graphBefore !== document.querySelector('canvas').toDataURL()")
@@ -249,6 +265,71 @@ def check_workspace(browser):
     print("PASS: 390px and 320px layouts, usable mobile graph and internal keyboard scrolling")
 
 
+# Check tolerance only contract.
+def check_tolerance_only_contract(browser):
+    result = browser.js("""(async () => {
+      const {DEFAULT_METHOD, DEFAULT_PARAMETERS, METHODS, PARAMETER_FIELDS} = await import('/static/features/calculator/method-config.js');
+      const {defaultInputs, createWorkspaceState} = await import('/static/features/workspace/workspace-state.js');
+      const {createSampleCalculation} = await import('/static/features/calculator/sample-calculations.js');
+      const {createSolverControls} = await import('/static/components/solver-controls/solver-controls.js');
+      const {createApi} = await import('/static/js/api.js');
+      const {createWorkspaceController} = await import('/static/features/workspace/workspace-controller.js');
+      const sameKeys=(object,keys)=>JSON.stringify(Object.keys(object).sort())===JSON.stringify([...keys].sort());
+      const defaults=DEFAULT_METHOD==='secant' && JSON.stringify(DEFAULT_PARAMETERS)===JSON.stringify({x0:'2',x1:'3',tolerance:'0.000001'}) && sameKeys(defaultInputs().parameters,['x0','x1','tolerance']);
+      const controls=createSolverControls();
+      const onlyFields=controls.element.querySelectorAll('input').length===3 && sameKeys(PARAMETER_FIELDS,['x0','x1','tolerance']);
+      let fields=true,samples=true,validation=true;
+      for(const method of ['secant','newton']) {
+        const keys=method==='secant'?['x0','x1','tolerance']:['x0','tolerance'];
+        fields &&= JSON.stringify(METHODS[method].fields)===JSON.stringify(keys);
+        controls.update({method,parameters:{...DEFAULT_PARAMETERS,x1:'4.5'}});
+        fields &&= controls.element.querySelectorAll('input:not(:disabled)').length===keys.length;
+        fields &&= controls.element.querySelector('.solver-controls__field--x1 input').value==='4.5';
+        const checked=controls.validate(method,{...DEFAULT_PARAMETERS,unexpected:'1'});
+        validation &&= checked.valid && sameKeys(checked.values,keys);
+        samples &&= sameKeys(createSampleCalculation(method).parameters,keys);
+      }
+      controls.destroy();
+      const fixture={root:2,functionValue:0,iterations:0,converged:true,stoppingReason:'test',columns:[],rows:[]};
+      const originalFetch=globalThis.fetch,requests=[];
+      let payloads=true,rejected=true;
+      globalThis.fetch=async(url,options)=>{requests.push(JSON.parse(options.body));return {ok:true,json:async()=>fixture}};
+      try {
+        const api=createApi({solverUrl:'/test-only/solve'});
+        for(const method of ['secant','newton']) {
+          const parameters={x0:2,tolerance:1e-6,...(method==='secant'?{x1:3}:{})};
+          const payload={expression:'x^2-2',method,parameters};
+          await api.solve(payload);
+          const sent=requests.at(-1);
+          payloads &&= sameKeys(sent,['expression','method','parameters']) && sent.expression===payload.expression && sent.method===method && sameKeys(sent.parameters,Object.keys(parameters)) && Object.entries(parameters).every(([key,value])=>sent.parameters[key]===value);
+          for(const key of ['maxIterations','max_iterations','budget','_test_update_ceiling']) for(const nested of [false,true]) {
+            const invalid=structuredClone(payload);
+            (nested?invalid.parameters:invalid)[key]=1;
+            const count=requests.length;
+            try { await api.solve(invalid); rejected=false; }
+            catch(error) { rejected &&= error.message.includes('client iteration limits') && requests.length===count; }
+          }
+        }
+      } finally { globalThis.fetch=originalFetch; }
+      const state=createWorkspaceState(),noop=()=>{};
+      const component={update:noop,setActive:noop,setValue:noop,setError:noop,setErrors:noop,setConnected:noop,setData:noop,setViewport:noop,setSeries:noop,setMarkers:noop,setStatus:noop,reveal:noop};
+      const controller=createWorkspaceController({state,api:{capabilities:{solver:false,sampling:false}}});
+      controller.connect({header:component,navigation:component,editor:component,solver:component,graph:component,summary:component,table:component,setLayout:noop});
+      controller.actions.parameterChange('budget','1');
+      const ignoresUnknown=sameKeys(state.get().parameters,['x0','x1','tolerance']);
+      controller.actions.parameterChange('x1','4.5');
+      controller.actions.methodChange('newton');controller.actions.loadSample();
+      const samplePreservesHidden=state.get().parameters.x1==='4.5' && sameKeys(state.get().parameters,['x0','x1','tolerance']);
+      controller.actions.reset();
+      const reset=JSON.stringify(state.get().parameters)===JSON.stringify(DEFAULT_PARAMETERS);
+      controller.destroy();state.destroy();
+      return {defaults,onlyFields,fields,samples,validation,payloads,rejected,ignoresUnknown,samplePreservesHidden,reset};
+    })()""")
+    assert all(result.values()), result
+    print("PASS: Tolerance-only controls, defaults, sample/reset state, hidden guess preservation and HTTP payload rejection")
+
+
+# Check sample calculations.
 def check_sample_calculations(browser):
     b = browser
     b.viewport(958, 911)
@@ -286,9 +367,9 @@ def check_sample_calculations(browser):
     assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth")
     b.screenshot("sample-newton-iterations.png")
     assert b.js("(async()=>{const {createIterationColumns}=await import('/static/features/calculator/method-config.js');const columns=createIterationColumns('newton','0.0001');columns[0].label='changed';return columns.at(-1).label==='0.0001'&&columns.at(-1).title.includes('0.0001')&&createIterationColumns('newton','0.001')[0].label==='Iteration'})()")
-    # Normal Calculate still uses the real adapter rather than the sample provider.
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); document.querySelector('.solver-controls__calculate').click()")
-    assert b.js("document.querySelector('.result-summary').dataset.status==='unavailable' && document.querySelector('.result-summary__notice').hidden")
+    b.wait_for("document.querySelector('.result-summary').dataset.status==='success'")
+    assert b.js("document.querySelector('.result-summary__notice').hidden")
     b.js("document.querySelector('.solver-controls__sample-button').click(); const tolerance=document.querySelector('.solver-controls__field--tolerance input'); tolerance.value='0.001'; tolerance.dispatchEvent(new Event('input',{bubbles:true}))")
     assert b.js("document.querySelector('.result-summary').dataset.status==='stale' && document.querySelector('.result-summary__notice').hidden && document.querySelectorAll('.iteration-table tbody tr').length===0")
     b.js("document.querySelector('.solver-controls__sample-button').click(); document.querySelector('.solver-controls__reset').click()")
@@ -296,6 +377,7 @@ def check_sample_calculations(browser):
     print("PASS: Full-width spreadsheet tables for Secant/Newton, restored solver width, derivative values, tolerance checks, sample provenance and reset")
 
 
+# Check iteration panel layout.
 def check_iteration_panel_layout(browser):
     b = browser
     b.viewport(1100, 850)
@@ -309,7 +391,6 @@ def check_iteration_panel_layout(browser):
                 b.settle()
                 assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth && document.documentElement.scrollWidth===innerWidth"), (method, position, density)
                 assert b.js("document.querySelector('.result-summary').dataset.status==='success' && document.querySelector('textarea').value==='x^3 - 2*x - 5'")
-    # The right-hand divider can widen the table without changing other panels.
     width = b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width")
     b.js("document.querySelector('.workspace__resize').focus()")
     b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "ArrowLeft", "code": "ArrowLeft"})
@@ -330,8 +411,8 @@ def check_iteration_panel_layout(browser):
     print("PASS: Iterations auto-fit for both methods, panel positions and densities; independent resizing, collapse and mobile fallback")
 
 
+# Check components.
 def check_components(browser):
-    # Isolated instances verify portability, cleanup, gaps and async stale-response protection.
     result = browser.js("""(async () => {
       const {createFunctionEditor} = await import('/static/components/function-editor/function-editor.js');
       const {createFunctionGraph} = await import('/static/components/function-graph/function-graph.js');
@@ -356,9 +437,9 @@ def check_components(browser):
       const state = createWorkspaceState(); let resolveOld;
       const api = {capabilities:{solver:true,sampling:false},solve:()=>new Promise(resolve=>resolveOld=resolve)};
       const noop=()=>{};
-      const component = {update:noop,setActive:noop,setValue:noop,setError:noop,setErrors:noop,setConnected:noop,setData:noop,setViewport:noop};
+      const component = {update:noop,setActive:noop,setValue:noop,setError:noop,setErrors:noop,setConnected:noop,setData:noop,setViewport:noop,setSeries:noop,setMarkers:noop,setStatus:noop};
       const controller = createWorkspaceController({state,api});
-      controller.connect({header:component,navigation:component,editor:component,solver:{...component,validate:()=>({valid:true,errors:{},values:{x0:2,x1:3,tolerance:1e-6,maxIterations:50}})},graph:component,summary:component,table:component,setLayout:noop});
+      controller.connect({header:component,navigation:component,editor:component,solver:{...component,validate:()=>({valid:true,errors:{},values:{x0:2,x1:3,tolerance:1e-6}})},graph:component,summary:component,table:component,setLayout:noop});
       controller.actions.expressionChange('x^2-2');
       const pending = controller.actions.calculate();
       controller.actions.expressionChange('x^3-2');
@@ -375,6 +456,7 @@ def check_components(browser):
 if __name__ == "__main__":
     check_static_assets()
     with Browser() as browser:
+        check_tolerance_only_contract(browser)
         check_workspace(browser)
         check_components(browser)
         check_sample_calculations(browser)

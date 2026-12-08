@@ -1,6 +1,9 @@
+// Build method-specific inputs, calculation actions and field validation.
 import { METHODS, PARAMETER_FIELDS, DEFAULT_METHOD, DEFAULT_PARAMETERS } from "../../features/calculator/method-config.js";
 import { icon } from "../../js/icons.js";
+import { validateParameters } from "../../features/calculator/parameter-validation.js";
 
+// Create solver controls.
 export function createSolverControls({ onMethodChange, onParameterChange, onCalculate, onReset, onLoadSample } = {}) {
   const events = new AbortController();
   const prefix = `solver-${crypto.randomUUID()}`;
@@ -35,15 +38,29 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
     const input = wrapper.querySelector("input");
     input.inputMode = field.inputMode;
     input.title = field.hint;
+    // Handle the input event and update local component state.
     input.addEventListener("input", () => onParameterChange?.(key, input.value), { signal: events.signal });
     fields.set(key, { wrapper, input, error: wrapper.querySelector("p") });
     element.querySelector(".solver-controls__fields").append(wrapper);
   }
+  // Handle the change event and update local component state.
   select.addEventListener("change", () => onMethodChange?.(select.value), { signal: events.signal });
+  // Handle the submit event and update local component state.
   element.addEventListener("submit", event => { event.preventDefault(); onCalculate?.(); }, { signal: events.signal });
+  // Handle the keydown event and update local component state.
+  element.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    // Map each input to its presentation value.
+    const inputs = [...fields.values()].map(field => field.input).filter(input => !input.disabled);
+    (inputs[inputs.indexOf(event.target) + 1] || calculate).focus();
+  }, { signal: events.signal });
+  // Handle the click event and update local component state.
   element.querySelector(".solver-controls__reset").addEventListener("click", () => onReset?.(), { signal: events.signal });
+  // Handle the click event and update local component state.
   element.querySelector(".solver-controls__sample-button").addEventListener("click", () => onLoadSample?.(), { signal: events.signal });
 
+  // Apply the supplied values to this component or state instance.
   function update({ method = DEFAULT_METHOD, parameters = DEFAULT_PARAMETERS, calculation = {} } = {}) {
     select.value = method;
     description.textContent = METHODS[method].description;
@@ -60,7 +77,9 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
   return {
     element,
     update,
+    // Reflect the available backend capability in the component guidance.
     setConnected(connected) { connection.hidden = connected; },
+    // Show method field errors and update their accessible invalid state.
     setErrors(errors = {}) {
       for (const [key, { input, error }] of fields) {
         error.textContent = errors[key] || "";
@@ -68,20 +87,10 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
         input.setAttribute("aria-invalid", String(Boolean(errors[key])));
       }
     },
-    validate(method, parameters) {
-      const errors = {};
-      const values = {};
-      for (const key of METHODS[method].fields) {
-        const raw = parameters[key].trim();
-        const number = Number(raw);
-        if (!raw || !Number.isFinite(number)) errors[key] = "Enter a finite number.";
-        else if (key === "tolerance" && number <= 0) errors[key] = "Tolerance must be greater than zero.";
-        else if (key === "maxIterations" && (!Number.isSafeInteger(number) || number <= 0)) errors[key] = "Enter a positive whole number.";
-        else values[key] = number;
-      }
-      return { errors, values, valid: Object.keys(errors).length === 0 };
-    },
+    validate: validateParameters,
+    // Focus the first numeric field with a visible validation error.
     focusFirstError() { [...fields.values()].find(({ error }) => !error.hidden)?.input.focus(); },
+    // Release the resources and state owned by this instance.
     destroy() { events.abort(); element.remove(); },
   };
 }

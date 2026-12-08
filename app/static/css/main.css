@@ -1,3 +1,4 @@
+/* Style main surfaces, layout and interactive states. */
 @import "./tokens.css";
 @import "../appearance/appearance.css";
 @import "./base.css";

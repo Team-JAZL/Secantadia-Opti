@@ -1,5 +1,7 @@
+// Build workspace branding and persistent panel, keyboard and appearance controls.
 import { icon } from "../../js/icons.js";
 
+// Create app header.
 export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance, appearanceDialogId = "" } = {}) {
   const events = new AbortController();
   const element = document.createElement("div");
@@ -22,14 +24,19 @@ export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance,
   const keyboard = element.querySelector(".app-header__keyboard");
   const appearanceButton = element.querySelector(".app-header__appearance");
   if (appearanceDialogId) appearanceButton.setAttribute("aria-controls", appearanceDialogId);
+  // Handle the click event and update local component state.
   menu.addEventListener("click", () => onTogglePanel?.(), { signal: events.signal });
+  // Handle the click event and update local component state.
   keyboard.addEventListener("click", () => onToggleKeyboard?.(), { signal: events.signal });
+  // Handle the click event and update local component state.
   appearanceButton.addEventListener("click", () => onAppearance?.(), { signal: events.signal });
   
   return {
     element,
     appearanceButton,
+    // Set appearance open.
     setAppearanceOpen(open) { appearanceButton.setAttribute("aria-expanded", String(open)); },
+    // Apply the supplied values to this component or state instance.
     update({ panelCollapsed, keyboardVisible }) {
       menu.setAttribute("aria-expanded", String(!panelCollapsed));
       menu.setAttribute("aria-label", panelCollapsed ? "Show input panel" : "Hide input panel");
@@ -37,6 +44,7 @@ export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance,
       keyboard.setAttribute("aria-label", keyboardVisible ? "Close math keyboard" : "Open math keyboard");
       keyboard.classList.toggle("app-header__keyboard--active", keyboardVisible);
     },
+    // Release the resources and state owned by this instance.
     destroy() { events.abort(); element.remove(); },
   };
 }

@@ -1,5 +1,4 @@
-// Recorded display fixtures, not solvers. Table values are rounded for reading;
-// loading a sample never evaluates an expression or invokes the solver API.
+// Provide explicitly labelled reference previews without invoking the solver.
 import { createIterationColumns } from "./method-config.js";
 
 const SAMPLES = Object.freeze({
@@ -27,12 +26,13 @@ const SAMPLES = Object.freeze({
   }),
 });
 
+// Create sample calculation.
 export function createSampleCalculation(method) {
   const sample = SAMPLES[method];
   if (!sample) throw new Error("No sample is available for this method.");
   return {
     expression: "x^3 - 2*x - 5",
-    parameters: { x0: "2", ...(method === "secant" ? { x1: "3" } : {}), tolerance: "0.000001", maxIterations: "50" },
+    parameters: { x0: "2", ...(method === "secant" ? { x1: "3" } : {}), tolerance: "0.000001" },
     result: {
       root: sample.root,
       functionValue: sample.functionValue,
@@ -40,6 +40,7 @@ export function createSampleCalculation(method) {
       converged: true,
       stoppingReason: "Absolute change between consecutive estimates fell below 1e−6. Table values are rounded.",
       columns: createIterationColumns(method, "0.000001"),
+      // Map each input to its presentation value.
       rows: sample.rows.map(row => ({ ...row })),
     },
   };

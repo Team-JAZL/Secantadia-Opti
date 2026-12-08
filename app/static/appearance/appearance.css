@@ -1,5 +1,4 @@
-/* The single source of palette colors. Preview strips use the same declarations
-   as the document root, so settings never maintain a second color registry. */
+/* The single source of palette colors. Preview strips use the same declarations as the document root, so settings never maintain a second color registry. */
 :root, [data-appearance-preview] {
   color-scheme: light;
   --color-background: #ffffff;
@@ -20,6 +19,10 @@
   --color-axis: #63544d;
   --color-function-curve: var(--color-accent);
   --color-root-marker: var(--color-accent-secondary);
+  --color-initial-marker: var(--color-text);
+  --color-second-initial-marker: var(--color-accent-secondary);
+  --color-approximate-root-marker: var(--color-success);
+  --color-last-estimate-marker: var(--color-warning);
   --color-success: #166138;
   --color-warning: #755000;
   --color-error: #a31545;
@@ -66,7 +69,6 @@
   --color-axis: #4e6144;
 }
 
-/* Fire Dark also supplies the shared dark foregrounds and status colors. */
 :where(:root, [data-appearance-preview])[data-mode="dark"] {
   color-scheme: dark;
   --color-background: #000000;
