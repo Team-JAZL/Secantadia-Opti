@@ -150,6 +150,19 @@ class DomainTests(unittest.TestCase):
                         expression(x)
         self.assertEqual(compile_expression("x")(-0.125), -0.125)
 
+    def test_solver_underflow_checks_preserve_ordinary_evaluation(self):
+        for source in ("exp(-1000)", "1e-300*1e-300", "1e-300/1e300", "2^-2000", "1e-999"):
+            with self.subTest(source=source):
+                expression = compile_expression(source)
+                self.assertEqual(expression(1), 0)
+                self.assertEqual(evaluate_expression(expression, 1), 0)
+                self.assertEqual(sample_expression(expression, [1])[0].value, 0)
+                with self.assertRaises(ExpressionDomainError) as caught:
+                    expression.evaluate_for_solver(1)
+                self.assertIn("underflow", caught.exception.reason)
+        for source in ("x-x", "0*x", "x^2", "0e-999"):
+            self.assertEqual(compile_expression(source).evaluate_for_solver(0), 0)
+
 
 class WorkloadAndAstTests(unittest.TestCase):
     def test_raw_length_is_checked_before_trimming(self):

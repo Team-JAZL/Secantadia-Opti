@@ -11,6 +11,7 @@ Method = Literal["secant", "newton"]
 
 
 class StopCode(str, Enum):
+    INVALID_INPUT = "invalid_input"
     EXACT_ZERO = "exact_zero"
     TOLERANCE = "tolerance"
     DOMAIN_ERROR = "domain_error"
@@ -86,7 +87,7 @@ class SolverResult:
 
 class SecantSolver(Protocol):
     def __call__(self, function: RealFunction, *, x0: float, x1: float, tolerance: float) -> SolverResult:
-        """Pure interface for the recurrence to be implemented in methods/secant.py."""
+        """Pure interface for methods/secant.py; reuse evaluated function values."""
         ...
 
 

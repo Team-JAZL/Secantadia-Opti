@@ -20,8 +20,8 @@ The application lives directly in the project root:
 ```text
 Secantadia-Opti/
 ├── app/              # Flask application, templates and static assets
-├── methods/          # Pure Newton recurrence; Secant implementation pending
-├── tests/            # Expression/derivative, Newton, schema and browser checks
+├── methods/          # Pure Secant and Newton recurrences
+├── tests/            # Expression/derivative, solver, schema and browser checks
 ├── README.md
 └── requirements.txt
 ```
@@ -53,11 +53,12 @@ The math keyboard always edits the function expression, including when opened fr
 | `app/math_engine/contracts.py` | Pure solver interfaces, typed unrounded traces, results and stop codes |
 | `app/math_engine/errors.py` | Structured expression, syntax, domain and workload errors |
 | `app/math_engine/numerical_guards.py` | Internal workload policy, strict step checks and residual diagnostics |
-| `app/services/solver_service.py` | Method-specific request validation and lazy Newton derivative preparation |
+| `app/math_engine/secant_arithmetic.py` | Scale-aware denominator checks and stable secant intercept arithmetic |
+| `app/services/solver_service.py` | Method-specific request validation, compile-once solves and lazy Newton derivative preparation |
 | `app/services/expression_service.py` | Expression/derivative preparation, evaluation and bounded point sampling |
 | `app/routes/` | Reserved for HTTP translation and error responses |
 | `methods/newton_raphson.py` | Guarded pure recurrence over prepared function/derivative callables |
-| `methods/secant.py` | Reserved for the pure Secant recurrence |
+| `methods/secant.py` | Guarded pure Secant recurrence with cached function values and completed-update traces |
 | `templates/index.html` | Metadata, Flask static URLs, application mount and module entry |
 | `static/js/main.js` | Mount and page lifecycle cleanup |
 | `static/js/api.js` | Optional solver/sampling HTTP adapters, response checks and explicit unavailable errors |
@@ -162,15 +163,15 @@ Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base st
 
 **Connected:** Flask serves the page and all static assets.
 
-**Implemented in Python:** The `app/math_engine/` package provides a restricted expression compiler, real evaluator and symbolic derivative compiler, exposed through `app/services/expression_service.py`. The solver service prepares the expression once and the derivative lazily once per Newton solve, then calls the pure recurrence in `methods/newton_raphson.py`. See the grammar and usage below. The browser remains disconnected from solver/expression HTTP endpoints.
+**Implemented in Python:** The `app/math_engine/` package provides a restricted expression compiler, real evaluator and symbolic derivative compiler, exposed through `app/services/expression_service.py`. The solver service prepares the expression once per solve and calls the pure recurrence in `methods/secant.py` or `methods/newton_raphson.py`. Only Newton prepares a derivative, lazily once per solve. See the grammar and usage below. The browser remains disconnected from solver/expression HTTP endpoints.
 
 **Shared contracts:** Differentiation and solver protocols, structured expression/derivative errors, typed unrounded method traces, a shared result contract and bounded safeguards. The result holds the last finite approximation and signed function value (both nullable), completed update count, convergence flag, machine-readable stop code, reason, trace, nullable terminal absolute step and a residual-quality diagnostic. Trace keys match the existing method tables exactly.
 
 Tolerance is the only user-configurable stopping criterion. Secant shows `x0`, `x1` and tolerance; Newton shows `x0` and tolerance. Defaults remain Secant, `x0 = 2`, `x1 = 3`, tolerance `0.000001`. Hidden `x1` survives method changes and Newton sample loading. Both client request validation and `parse_solve_request()` accept only the method's guesses and a positive finite tolerance, alongside expression/method metadata. Unknown or legacy workload fields are rejected, including fields supplied outside `parameters`. Future routes must translate `SolverRequestError` into a JSON HTTP 400; no solver route is registered in this phase.
 
-`numerical_guards.py` centralizes the internal emergency ceiling of 10,000 completed updates, the function-evaluation budget, bounded cycle history and expression/sampling size caps. These are protective aborts, never user settings or normal convergence criteria. `SolveGuard` supports a smaller private ceiling for isolated tests only; request validation cannot inject it. Expression and derivative compilation enforce tree limits; Newton charges callable evaluations and completed updates. Future method loops must use the same guards. Strict absolute step `error < tolerance` and exact evaluated zero are the only successful stop codes; stagnation, cycles, domain failures, invalid updates and resource exhaustion cannot claim convergence. A small residual is diagnostic only.
+`numerical_guards.py` centralizes the internal emergency ceiling of 10,000 completed updates, the function-evaluation budget, bounded cycle history and expression/sampling size caps. These are protective aborts, never user settings or normal convergence criteria. `SolveGuard` supports a smaller private ceiling for isolated tests only; request validation cannot inject it. Expression and derivative compilation enforce tree limits; both solvers charge callable evaluations and completed updates. Strict absolute step `error < tolerance` and exact evaluated zero are the only successful stop codes; stagnation, cycles, domain failures, invalid updates and resource exhaustion cannot claim convergence. A small residual is diagnostic only.
 
-**Pending:** The Secant recurrence, continuity-aware graph sampling and HTTP translation. These should reuse the same prepared expression callable. No solver or expression endpoint is registered. Normal Calculate validates required finite guesses and positive tolerance, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. The optional sample preview continues to use labeled recorded fixtures.
+**Pending:** Continuity-aware graph sampling and HTTP translation. These should reuse the same prepared expression callable. No solver or expression endpoint is registered. Normal Calculate validates required finite guesses and positive tolerance, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. The optional sample preview continues to use labeled recorded fixtures.
 
 Once actual routes exist, configure the adapter at the mount point in `static/js/main.js`:
 
@@ -250,7 +251,7 @@ Constant integer powers work at negative bases and do not introduce artificial s
 
 `abs(x)` at zero reports `nondifferentiable`. The supported nonnegative proof recognizes nonnegative constants, even nonnegative integer powers, squares written as `u*u`, `abs`, `sqrt`, `exp`, unary plus, and sums/products of proven nonnegative terms. This proves `abs(x^2)` has derivative zero at zero. It is intentionally incomplete: expressions such as `abs(-x^2)`, `abs(x^3)` and `sqrt(x^4)` still report an unestablished derivative at zero. There is no general sign analysis, cancellation or limit proof. Checks can remain conservative even when an outer zero factor makes a composition differentiable.
 
-Every derivative evaluation checks the original function's validity before evaluating rule restrictions and the derivative formula. Thus `(x^2-1)/(x-1)` still fails at x=1, and a zero derivative cannot hide `0*(1/x)` at zero. Compiled output and intermediate derivative trees use the same approved AST nodes, 256-node limit and depth 32. The derivative formula plus all restriction subtrees together must fit 256 nodes; the original domain check separately uses its already bounded input tree. Expressions that exceed derivative limits remain available for ordinary evaluation and future Secant solves.
+Every derivative evaluation checks the original function's validity before evaluating rule restrictions and the derivative formula. Thus `(x^2-1)/(x-1)` still fails at x=1, and a zero derivative cannot hide `0*(1/x)` at zero. Compiled output and intermediate derivative trees use the same approved AST nodes, 256-node limit and depth 32. The derivative formula plus all restriction subtrees together must fit 256 nodes; the original domain check separately uses its already bounded input tree. Expressions that exceed derivative limits remain available for ordinary evaluation and Secant solves.
 
 ```python
 from app.services.expression_service import prepare_expression, prepare_derivative
@@ -274,9 +275,46 @@ The service compiles the derivative only when the first Newton update needs it a
 
 Newton aborts with `zero_derivative` when `abs(f'(x)) <= 1e-14`, using the fixed protective floor in `numerical_guards.py`. This absolute policy can reject heavily scaled functions with small slopes; it is separate from the user's step tolerance. Candidate-domain failures retain the last valid iterate and count no failed update. Exact zero and strict step tolerance use the existing result and table schemas. The implementation is callable from Python; browser solver integration remains pending.
 
+## Secant Method for Root-finding
+
+Phase 04 is implemented by `methods/secant.py`. It consumes a prepared real evaluator, finite `x0`/`x1` and positive finite tolerance. The method is open: guesses need not bracket a root, and no derivative, damping or fallback method is used. Parsing and service orchestration remain in `app/services/`; floating-point intercept arithmetic is isolated in `app/math_engine/secant_arithmetic.py`.
+
+The recurrence and absolute step are:
+
+```text
+x2 = x1 - f(x1) * (x1 - x0) / (f(x1) - f(x0))
+error = abs(x2 - x1)
+withinTolerance = error < tolerance
+```
+
+Inputs are validated before evaluation. `f(x0)` is evaluated first and returns immediately if it is zero; otherwise `f(x1)` is evaluated and checked. Either initial root produces zero updates and no rows. Equal guesses are rejected after these shortcuts. Each subsequent candidate is evaluated once, and its signed function value is cached for the next update and terminal residual. A failed evaluation preserves the last successfully evaluated estimate and all completed rows.
+
+`SecantStep` retains exactly the existing eight columns and their order: `iteration`, `xi`, `xi1`, `fxi`, `fxi1`, `xi2`, `error`, `withinTolerance`. Indices begin at zero and count completed updates only. Candidate `f(x2)` remains internal. Values are unrounded. The final completed row is included even on exact zero, stagnation or cycle termination; its boolean always uses the strict step comparison, independently of the stopping reason. A step equal to tolerance is FALSE.
+
+Termination checks follow the reference order: exact evaluated zero, stagnation, strict tolerance, then cycle detection. The established shared stop codes are `exact_zero`, `tolerance`, `stagnation`, `cycle`, `invalid_input`, `zero_denominator`, `domain_error`, `invalid_update` and `resource_exhaustion`. The reference's safety-limit stop maps to the existing `resource_exhaustion` contract and always has `converged=False`. Only exact evaluated zero and strict step tolerance claim convergence. A suspicious residual is retained in `residual_quality` and called out in the tolerance-stop reason; residual magnitude is scale dependent and does not control termination.
+
+Denominator reliability is checked relative to the function-value scale with a fixed internal floor of eight machine epsilons. It is independent of the user's tolerance and accepts scaled functions such as `1e-20*(x^2-2)`. Power-of-two scaling avoids overflowing intermediate differences/products when the intercept is representable. The equivalent formula anchored at the smaller residual reduces cancellation. Unrepresentable candidates or absolute steps abort without adding a row.
+
+An evaluated zero is a floating-point observation, not proof of a mathematical root. Secant uses the compiled evaluator's `evaluate_for_solver()` path to reject detectable underflow in nonzero literals, multiplication, division, powers and `exp`. This path reuses the same AST in one evaluation; ordinary expression evaluation and sampling retain their existing floating-point behavior. A custom float-only callable must signal its own underflow, since the origin of a returned zero cannot otherwise be recovered.
+
+```python
+from app.services.solver_service import parse_solve_request, solve_secant
+
+result = solve_secant(parse_solve_request({
+    "expression": "x^3-2*x-5", "method": "secant",
+    "parameters": {"x0": 2, "x1": 3, "tolerance": 1e-6},
+}))
+assert result.converged
+assert result.updates == 6
+print(result.approximation)   # 2.094551481542327
+print(result.function_value)  # Signed residual: 3.552713678800501e-15
+```
+
+`tests/test_secant.py` checks every cubic row against an independent recurrence and verifies its residual with a separate polynomial evaluator. It checks the square-root reference steps, same-sign guesses, scaled functions, exact initial roots, strict equality, invalid inputs, failed candidate traces, cancellation, overflow, underflow, stagnation, cycles and injected safety aborts. An exact-rational oracle derives 76 updates for `x^2` from guesses 1 and 2 at tolerance `1e-16`, demonstrating that normal convergence continues beyond 50 updates. The solver's signature exposes no iteration budget. HTTP routes and phase 07 table translation remain pending.
+
 ## Checks
 
-Run the expression, derivative, Newton, foundation and exact table-schema regressions without a server:
+Run the expression, derivative, Secant, Newton, foundation and exact table-schema regressions without a server:
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v

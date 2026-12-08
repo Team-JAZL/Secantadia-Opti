@@ -29,6 +29,10 @@ class ExpressionDomainError(ExpressionError):
         super().__init__(ExpressionErrorCode.DOMAIN, reason)
 
 
+class ExpressionUnderflowError(ExpressionDomainError):
+    """A detectable nonzero value rounded to zero during solver evaluation."""
+
+
 class ExpressionResourceError(ExpressionError):
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.RESOURCE, reason)

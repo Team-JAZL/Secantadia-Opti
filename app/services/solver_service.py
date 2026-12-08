@@ -1,4 +1,4 @@
-"""Public input boundary and compile-once Newton orchestration.
+"""Public input boundary and compile-once root-finding orchestration.
 
 No solver HTTP route is connected in this phase. Future routes must call
 parse_solve_request and translate SolverRequestError into a JSON HTTP 400.
@@ -10,6 +10,7 @@ from app.math_engine.contracts import Method, SolverResult
 from app.math_engine.numerical_guards import EXPRESSION_LENGTH_CEILING
 from app.services.expression_service import prepare_derivative, prepare_expression
 from methods.newton_raphson import solve_newton as newton_recurrence
+from methods.secant import solve_secant as secant_recurrence
 
 
 class SolverRequestError(ValueError):
@@ -95,3 +96,11 @@ def solve_newton(request: SolveRequest) -> SolverResult:
         return derivative(x)
 
     return newton_recurrence(expression, evaluate_derivative, x0=request.x0, tolerance=request.tolerance)
+
+
+def solve_secant(request: SolveRequest) -> SolverResult:
+    """Compile f once and reuse its checked evaluator; no derivative is needed."""
+    if request.method != "secant":
+        raise SolverRequestError("A Secant solve requires method=secant.", field="method")
+    expression = prepare_expression(request.expression)
+    return secant_recurrence(expression, x0=request.x0, x1=request.x1, tolerance=request.tolerance)

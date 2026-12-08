@@ -84,6 +84,11 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard.record_update(1, 0, -1, 1e-6), StopCode.CYCLE)
         self.assertEqual(guard.completed_updates, 2)
 
+    def test_tolerance_precedes_cycle_after_stagnation_check(self):
+        guard = SolveGuard()
+        self.assertIsNone(guard.record_update(0, 1, 1, 1e-6))
+        self.assertEqual(guard.record_update(1, 0, -1, 2), StopCode.TOLERANCE)
+
     def test_emergency_abort_counts_only_completed_updates(self):
         guard = SolveGuard(_test_update_ceiling=2)
         for previous in range(2):

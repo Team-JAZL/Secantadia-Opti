@@ -7,6 +7,7 @@ only completed, finite updates. A protective abort never means convergence.
 """
 from collections import deque
 from math import isfinite
+from sys import float_info
 
 from .contracts import ResidualQuality, StopCode
 
@@ -21,6 +22,8 @@ SAMPLING_POINT_CEILING = 1_001
 CYCLE_HISTORY_SIZE = 32
 # Protective absolute floor; this is not a convergence tolerance or UI input.
 NEWTON_DERIVATIVE_ABSOLUTE_FLOOR = 1e-14
+# Relative to the two function values, independent of their units or tolerance.
+SECANT_DENOMINATOR_RELATIVE_FLOOR = 8 * float_info.epsilon
 
 
 class NumericalAbort(RuntimeError):
@@ -31,7 +34,11 @@ class NumericalAbort(RuntimeError):
 
 
 def validate_tolerance(tolerance: float) -> None:
-    if isinstance(tolerance, bool) or not isfinite(tolerance) or tolerance <= 0:
+    try:
+        valid = type(tolerance) in (int, float) and isfinite(tolerance) and tolerance > 0
+    except OverflowError:
+        valid = False
+    if not valid:
         raise ValueError("Tolerance must be a positive finite number.")
 
 
@@ -66,6 +73,10 @@ class SolveGuard:
             raise NumericalAbort(StopCode.RESOURCE_EXHAUSTION, "Internal function-evaluation budget exhausted.")
         self.evaluations += 1
 
+    def remember_estimate(self, estimate: float) -> None:
+        """Seed cycle history without inventing an update or a trace row."""
+        self._recent.append(estimate)
+
     def record_update(self, previous: float, candidate: float, function_value: float, tolerance: float) -> StopCode | None:
         """Classify a completed update without rounding or running a recurrence.
 
@@ -83,10 +94,10 @@ class SolveGuard:
             code = StopCode.EXACT_ZERO
         elif candidate == previous:
             code = StopCode.STAGNATION
-        elif candidate in self._recent:
-            code = StopCode.CYCLE
         elif abs(candidate - previous) < tolerance:
             code = StopCode.TOLERANCE
+        elif candidate in self._recent:
+            code = StopCode.CYCLE
         else:
             code = None
         self._recent.append(previous)

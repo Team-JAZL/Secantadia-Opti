@@ -11,6 +11,7 @@ class _Parser:
     def __init__(self, tokens: tuple[Token, ...]):
         self.tokens = tokens
         self.index = 0
+        self.has_underflowed_literal = False
 
     @property
     def current(self) -> Token:
@@ -66,7 +67,11 @@ class _Parser:
         token = self.current
         if token.kind == "number":
             self.take()
-            return Number(float(token.text))
+            value = float(token.text)
+            significand = token.text.lower().split("e", 1)[0]
+            if value == 0 and any(char in "123456789" for char in significand):
+                self.has_underflowed_literal = True
+            return Number(value)
         if token.kind == "name":
             self.take()
             return Name(token.text)
@@ -91,4 +96,6 @@ class RestrictedExpressionParser:
 
     def parse(self, source: str, /) -> CompiledFunction:
         tokens = tokenize(normalize_source(source))
-        return CompiledFunction(source, _Parser(tokens).parse())
+        parser = _Parser(tokens)
+        ast = parser.parse()
+        return CompiledFunction(source, ast, has_underflowed_literal=parser.has_underflowed_literal)
