@@ -6,6 +6,7 @@ import { METHODS, PARAMETER_FIELDS } from "../calculator/method-config.js";
 import { bindCalculationResult, iterationEmptyState } from "../calculator/calculation-presentation.js";
 import { createCalculationMarkers } from "./calculation-markers.js";
 import { createWorkspacePlot } from "./workspace-plot.js";
+import { decodeLatex, expressionToLatex } from "../../components/function-editor/expression-codec.js";
 
 // Create workspace controller.
 export function createWorkspaceController({ state, api, appearance }) {
@@ -32,12 +33,14 @@ export function createWorkspaceController({ state, api, appearance }) {
   // Validate current inputs and bind only the latest completed solver request.
   async function calculate() {
     if (destroyed) return;
+    const editorSnapshot = components.editor.getSnapshot?.();
+    if (editorSnapshot && (editorSnapshot.latex !== state.get().latex || editorSnapshot.status !== state.get().expressionStatus)) actions.expressionChange(editorSnapshot);
     const version = ++solverVersion;
     solverRequest?.abort();
     const current = state.get();
-    const expressionMissing = !current.expression.trim();
+    const expressionMissing = current.expressionStatus !== "valid" || !current.expression;
     const validation = components.solver.validate(current.method, current.parameters);
-    components.editor.setError(expressionMissing ? "Enter a function before calculating." : "", "solver");
+    components.editor.setError(expressionMissing ? current.expressionMessage || "Enter a function before calculating." : "", "solver");
     components.solver.setErrors(validation.errors);
     navigate(expressionMissing ? "function" : "solver");
     if (expressionMissing || !validation.valid) {
@@ -78,7 +81,6 @@ export function createWorkspaceController({ state, api, appearance }) {
     components.header.update(next);
     components.navigation.setActive(next.activePanel);
     components.setLayout(next);
-    if (next.expression !== previous.expression) components.editor.setValue(next.expression);
     if (next.method !== previous.method || next.parameters !== previous.parameters || next.calculation !== previous.calculation) components.solver.update(next);
     if (next.calculation !== previous.calculation) {
       plot.setCalculationMarkers(createCalculationMarkers(next.calculation));
@@ -88,7 +90,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       components.table.setData(result?.columns || [], result?.rows || [], empty.message, next.calculation.notice || "", empty.title);
     }
     if (next.viewport !== previous.viewport) components.graph.setViewport(next.viewport);
-    if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) {
+    if (next.expression !== previous.expression || next.expressionStatus !== previous.expressionStatus || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) {
       plot.schedule(next, { clear: next.expression !== previous.expression });
     }
   }
@@ -115,7 +117,10 @@ export function createWorkspaceController({ state, api, appearance }) {
     // Close keyboard.
     closeKeyboard() { state.update({ keyboardVisible: false }); },
     // Expression change.
-    expressionChange(expression) { invalidate({ expression }); },
+    expressionChange(snapshot) {
+      if (typeof snapshot === "string") snapshot = decodeLatex(expressionToLatex(snapshot));
+      invalidate({ latex: snapshot.latex, expression: snapshot.expression, expressionStatus: snapshot.status, expressionMessage: snapshot.message });
+    },
     // Method change.
     methodChange(method) { invalidate({ method }); },
     // Parameter change.
@@ -131,13 +136,15 @@ export function createWorkspaceController({ state, api, appearance }) {
     loadSample() {
       const current = state.get();
       const sample = createSampleCalculation(current.method);
+      components.editor.setValue(sample.expression);
+      const snapshot = components.editor.getSnapshot?.() || decodeLatex(expressionToLatex(sample.expression));
       solverVersion++;
       solverRequest?.abort();
       components.editor.setError("");
       components.solver.setErrors({});
       state.update({
         activePanel: "solver", panelCollapsed: false,
-        expression: sample.expression,
+        latex: snapshot.latex, expression: snapshot.expression, expressionStatus: snapshot.status, expressionMessage: snapshot.message,
         parameters: { ...current.parameters, ...sample.parameters },
         calculation: { status: "success", source: "sample", result: sample.result, message: "", notice: `Sample data · ${METHODS[current.method].label}` },
       });
@@ -145,6 +152,7 @@ export function createWorkspaceController({ state, api, appearance }) {
     },
     // Restore default calculation inputs while preserving navigation and graph view.
     reset() {
+      components.editor.setValue("");
       solverVersion++;
       solverRequest?.abort();
       components.editor.setError("");
@@ -156,6 +164,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       if (action.type === "enter") { navigate("solver"); return; }
       navigate("function");
       if (action.type === "insert") components.editor.insertText(action.text);
+      else if (action.type === "math") components.editor.insertMath(action.text);
       else if (action.type === "backspace") components.editor.backspace();
       else if (action.type === "left") components.editor.moveCursor(-1);
       else if (action.type === "right") components.editor.moveCursor(1);
@@ -169,6 +178,9 @@ export function createWorkspaceController({ state, api, appearance }) {
       plot = createWorkspacePlot({ api, graph: components.graph, editor: components.editor });
       components.solver.setConnected(api.capabilities.solver);
       components.editor.setConnected?.(api.capabilities.solver || api.capabilities.sampling);
+      const initial = state.get();
+      if (initial.latex) components.editor.setLatex?.(initial.latex);
+      else if (initial.expression) components.editor.setValue(initial.expression);
       unsubscribe = state.subscribe(render);
       render(state.get());
       if (appearance) {

@@ -39,8 +39,8 @@ For later sessions, activate the same virtual environment and run `python main.p
 ### Enter a function
 
 1. Select **Function** in the navigation rail.
-2. Type a function of lowercase `x`, such as `x^3 - 2*x - 5` or `cos(x) - x`.
-3. Use your physical keyboard or the on-screen **Math keyboard**. Function keys such as `sin` and `sqrt` insert an opening parenthesis; complete the argument and closing parenthesis.
+2. Type a function of lowercase `x` in the formatted math field, or paste a complete expression such as `x^3 - 2*x - 5` or `cos(x) - x`.
+3. Use your physical keyboard or the on-screen **Math keyboard**. Powers, fractions and roots are editable groups. After typing `x^3`, press **ArrowRight** to continue outside the exponent. Function keys insert templates; fill the argument and use **Exit group** or **Alt+ArrowRight** to continue outside it.
 4. Watch the graph update as you edit the expression. Select one of the expression examples for a starting point.
 
 Names are case-sensitive. Use the following notation:
@@ -77,7 +77,7 @@ The defaults are Secant, `x0 = 2`, `x1 = 3` and tolerance `0.000001`. Only **Cal
 
 The result summary shows the root or last available estimate, its signed function value, the completed iteration count, convergence status and stopping reason. A residual warning means the final function value remains large relative to the initial function values. Check that warning alongside the stopping reason: a small change in estimates does not prove that a mathematical root exists.
 
-For a first calculation, enter `x^3 - 2*x - 5` and use the defaults. Secant completes six updates and estimates a root near **2.094551482**. Newton–Raphson with `x0 = 2` and the same tolerance completes four updates and reaches the same root to the displayed precision.
+For a first calculation, paste `x^3 - 2*x - 5` or choose its example button and use the defaults. Secant completes six updates and estimates a root near **2.094551482**. Newton–Raphson with `x0 = 2` and the same tolerance completes four updates and reaches the same root to the displayed precision.
 
 **Load sample calculation** fills the inputs and displays a recorded example labelled **Sample data**. Press **Calculate** to run the solver using those inputs.
 
@@ -109,6 +109,80 @@ Numbers are formatted for readability, while calculations use unrounded values. 
 - Open **Appearance** to choose Fire, Water, Air or Earth in Light or Dark mode, change panel position, or adjust spacing.
 
 Resetting solver inputs preserves the graph view and appearance. Graph gaps indicate undefined values or suspected discontinuities; sampling can miss narrow features and some discontinuities.
+
+## Structured function editor
+
+The field uses **MathLive 0.109.2**, pinned and vendored in `app/static/vendor/mathlive/0.109.2/`. Flask serves the ES module and all 20 WOFF2 fonts from the same origin through the existing native JavaScript module loading strategy. No CDN, frontend framework, npm installation or build step is required at runtime. Keep `fonts/` alongside the module when deploying; the adapter sets an absolute font URL relative to its own module. Sounds and Compute Engine are disabled. The upstream MIT license and package metadata are included. See [vendor provenance](app/static/vendor/mathlive/0.109.2/README.md).
+
+The implementation follows the [interaction](https://mathlive.io/mathfield/guides/interacting/), [commands](https://mathlive.io/mathfield/guides/commands/), [shortcuts](https://mathlive.io/mathfield/guides/shortcuts/) and [API](https://mathlive.io/mathfield/api/) documentation, checked against the 0.109.2 package's TypeScript declarations and [versioned source](https://github.com/arnog/mathlive/tree/v0.109.2/src/public). Settings that require a mounted field are applied on its `mount` event.
+
+### Editing and navigation
+
+| Input or key | Behavior |
+| --- | --- |
+| `^` / Power | Enter a superscript. `smartSuperscript` is false, so all digits remain in it. Negative, expression and nested exponents work. |
+| ArrowRight | Advance within a group; at the right boundary of a superscript, return to the surrounding expression. |
+| Alt+ArrowRight / Symbols → Exit | Leave the current group, preserving its content. Repeat to leave nested groups. |
+| `/` / Divide | Create a stacked fraction using MathLive's documented `#@` operand selection: the selection or appropriate preceding operand becomes the numerator. Select a sum or enclose it in parentheses first. |
+| `a/b` / Fraction template | Insert an empty numerator and denominator (available in Numbers and Symbols). |
+| ArrowUp / ArrowDown | Navigate numerator and denominator. Arrow keys and Tab also navigate groups using MathLive defaults. |
+| Root / function keys | Insert a root or a parenthesized function template at the saved selection. Fill it, then exit the group. |
+| `sin`, `cos`, `ln`, `exp`, `sqrt`, `pi` | Inline shortcuts give mathematical notation while typing. |
+| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Native MathLive undo and redo; Ctrl+Y also follows platform defaults. |
+
+Selection, replacement, Backspace/Delete, clipboard operations, mouse caret placement and physical input use MathLive's editor. The application's keyboard remains primary; MathLive's automatic virtual keyboard, keyboard toggle and menu toggle are disabled or hidden. The external `f(x)` label is never part of the document. Theme colors come from existing semantic tokens through supported CSS variables and parts. Long content scrolls horizontally within the field; tall expressions expand its height.
+
+### Component and state contract
+
+All editor modules live in `app/static/components/function-editor/`:
+
+| Module | Responsibility |
+| --- | --- |
+| `function-editor.js` | Markup, accessible label/help, explicit validation messages, public methods and snapshot change callbacks. |
+| `mathfield-adapter.js` | The only direct MathLive import/API usage; configuration, templates, commands, focus, selection, paste and deduplicated change notifications. |
+| `expression-codec.js` | Pure tokenization, recursive parsing and serialization; no workspace DOM or evaluation. |
+| `function-editor.css` | Layout and supported MathLive styling hooks mapped to semantic theme tokens. |
+| `features/workspace/workspace-controller.js` | State changes, keyboard callbacks and graph/solver coordination. It never depends on MathLive. |
+
+The public component provides `element`, `getLatex()`, `setLatex(latex)`, `getValue()`, `getSnapshot()`, `insertText(text)`, `insertMath(action)`, `focus()`, `setError(message, source?)`, `destroy()`, and the existing `setConnected()`, `backspace()` and `moveCursor(direction)` helpers. `value` initialization and `setValue(plainExpression)` still accept complete supported backend expressions. They parse and convert to LaTeX once; invalid plain initialization throws without changing the document. Use `setLatex()` for incomplete structured documents. Programmatic replacements emit a change when content differs.
+
+**Callback migration:** `onChange` now receives `{latex, expression, status, message}` instead of a string. Status is `empty`, `incomplete`, `valid` or `unsupported`. `getValue()` returns the normalized backend string only when valid, otherwise `null`; it never returns an older valid value. For example:
+
+```javascript
+{ latex: "x^{}", expression: null, status: "incomplete",
+  message: "Finish the expression before calculating." }
+```
+
+`insertText()` accepts existing application keyboard tokens and complete supported expressions. `insertMath()` accepts `power`, `square`, `cube`, `fraction`, `divide`, `sqrt`, `reciprocal`, `sin`, `cos`, `tan`, `ln`, `log`, `exp`, `abs`, `power-e`, `power-ten`, `left`, `right`, `up`, `down`, `backspace`, `delete`, `exit-group`, `next-placeholder`, `undo` and `redo`.
+
+Workspace state stores `latex`, nullable `expression`, `expressionStatus` and `expressionMessage` separately. Typing updates state without writing back into the field. Reset, sample loading and initial setup explicitly replace the document. Switching panels or appearance keeps the same component. Before Calculate, the controller reads the current snapshot again, so even a pending native input notification cannot submit old content. Incomplete or unsupported input clears plot data, cancels pending work and blocks calculation; its message appears when Calculate is requested. Backend validation remains authoritative.
+
+For explicit document replacement, the adapter uses MathLive's text insertion mode with a math-delimited fragment (`$...$`). In 0.109.2, math-mode `replaceAll` can leave an empty superscript behind; the text-mode replacement clears the complete document and parses its math fragment in a single history operation. This workaround runs only for explicit setters, never while handling input.
+
+### Conversion and limitations
+
+The codec reads MathLive's documented `getValue("latex")` output, including placeholders. A full-coverage lexer and bounded recursive-descent parser build a syntax tree for numbers, `x`, `pi`, `e`, signs, arithmetic, parentheses, braced powers, fractions, roots and the functions listed above. A tree serializer emits explicit multiplication and parenthesized powers/division in the existing Python grammar. For example, `\frac{x+1}{x-1}` becomes `(x+1)/(x-1)`, and `x^{-2}+3` becomes `x^(-2)+3`. Nested fractions retain each numerator/denominator boundary. This does not use ASCIIMath export, regex substitution of nested LaTeX, `eval()` or `new Function()`.
+
+The reverse parser handles complete plain expressions, including scientific notation and supported implicit multiplication, for initialization and plain-text paste. Scientific numbers become a mantissa times a power of ten. Local conversion describes syntax completeness; the Python parser still enforces its own size limits, grammar, finite-real domain and solver rules.
+
+This is a single-variable arithmetic editor. Subscripts, equations, integrals, matrices, indexed roots, arbitrary variables/macros and function-name powers such as `\sin^2(x)` are unsupported; enter `(sin(x))^2` instead. Partial templates remain editable and produce no backend expression. Use ArrowRight or Exit group when you intend to continue outside a root, fraction or power. Native mobile input remains enabled, but real-device IME and mobile OS keyboard behavior require device testing.
+
+### Validation
+
+With the Flask app running, run the focused real-Chromium checks (Chrome/Edge must be installed):
+
+```powershell
+$env:PYTHONPATH = "."
+python tests/function_editor_browser.py
+python tests/browser_smoke.py
+python tests/graph_browser.py
+python tests/integration_browser.py
+python tests/appearance_browser.py
+python tests/iteration_binding_browser.py
+python -m unittest discover -s tests
+```
+
+The focused suite covers physical exponent entry/navigation, fraction grouping and nesting, codec rejection/completeness, numerical roundtrips through the actual Python parser, functions, initialization, selection, clipboard, deletion, history, one-notification edits and stale-submission blocking. Existing suites cover workspace, solver, graph and appearance behavior.
 
 ## How the Secant method works
 

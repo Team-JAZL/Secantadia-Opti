@@ -6,13 +6,16 @@ const insert = (label, text = label, accessibleLabel = label) => ({ label, text,
 // Action.
 const action = (name, iconName, accessibleLabel) => ({ type: name, iconName, accessibleLabel });
 
+// Route structured templates through the component callback.
+const math = (label, text, accessibleLabel = label) => ({ label, text, accessibleLabel, type: "math" });
+
 const GROUPS = {
 
   numbers: { label: "123", name: "Numbers and common functions", keys: [
     insert("x"), insert("π", "pi", "pi"), insert("e"), insert("xⁿ", "^", "Power"),
     insert("x²", "^2", "Square"), insert("√", "sqrt(", "Square root"), insert("ln", "ln(", "Natural logarithm"), insert("exp", "exp(", "Exponential"),
     insert("sin", "sin("), insert("cos", "cos("), insert("("), insert(")"),
-    insert("x³", "^3", "Cube"), insert("1/x", "1/(", "Reciprocal"), insert("10ⁿ", "10^", "Power of ten"), insert("eⁿ", "e^", "Power of e"),
+    math("a/b", "fraction", "Fraction template"), insert("1/x", "1/(", "Reciprocal"), insert("10ⁿ", "10^", "Power of ten"), insert("eⁿ", "e^", "Power of e"),
   ] },
 
   functions: { label: "f(x)", name: "Functions", keys: [
@@ -25,8 +28,8 @@ const GROUPS = {
   symbols: { label: "( )", name: "Symbols and operators", keys: [
     insert("("), insert(")"), insert("π", "pi", "pi"), insert("e"),
     insert("+"), insert("−", "-", "Minus"), insert("×", "*", "Multiply"), insert("÷", "/", "Divide"),
-    insert("xⁿ", "^", "Power"), insert("x²", "^2", "Square"), insert("√", "sqrt(", "Square root"), insert("."),
-    insert("x"), insert("−x", "-x", "Negative x"), insert("1/x", "1/(", "Reciprocal"), insert("eⁿ", "e^", "Power of e"),
+    insert("xⁿ", "^", "Power"), math("a/b", "fraction", "Fraction template"), insert("√", "sqrt(", "Square root"), insert("."),
+    insert("x"), math("Exit", "exit-group", "Exit group"), insert("1/x", "1/(", "Reciprocal"), insert("eⁿ", "e^", "Power of e"),
   ] },
 };
 
