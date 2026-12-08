@@ -47,7 +47,7 @@ def check_real_graph(browser):
         expression('x^2+1');parameter('tolerance','0.000001');select.value='secant';select.dispatchEvent(new Event('change'));parameter('x0','-1');parameter('x1','1');await calculate();
         const failed=labels().length===3&&labels().some(label=>label.includes('not converged'))&&!labels().some(label=>label.includes('Approximate root'));
         expression('ln(x)');select.value='newton';select.dispatchEvent(new Event('change'));parameter('x0','-1');await calculate();
-        const domain=labels().length===0&&document.querySelector('.result-summary').textContent.includes('Unavailable');
+        const domain=labels().length===0&&document.querySelector('.result-summary dd').textContent==='—';
         document.querySelector('.solver-controls__reset').click();await wait(350);
         const reset=labels().length===0&&document.querySelector('.function-graph__status').textContent.includes('Enter a function');
         return {secant,rootMatches,navigation,appearance,invalidated,repeated,methodClears,newton,exact,suspicious,failed,domain,reset,curve:!!curve};
@@ -71,7 +71,7 @@ def check_request_races(browser):
       const controller=createWorkspaceController({state,api});
       controller.connect({header:component,navigation:component,editor:component,solver:{...component,validate:()=>({valid:true,errors:{},values:{x0:1,x1:2,tolerance:1e-6}})},graph,summary:component,table:component,setLayout:noop});
       const actions=controller.actions;
-      const fixture={root:1.4142135623730954,functionValue:8.88e-16,iterations:6,converged:true,stoppingReason:'Tolerance',columns:[],rows:[],initialPoints:[{x:1,y:-1,role:'x0'},{x:2,y:2,role:'x1'}]};
+      const fixture={root:1.4142135623730954,functionValue:8.88e-16,iterations:6,converged:true,stoppingReason:'Tolerance',columns:[],rows:[],residualQuality:{absolute_residual:8.88e-16,below_tolerance:true},initialPoints:[{x:1,y:-1,role:'x0'},{x:2,y:2,role:'x1'}]};
       const view={xMin:-3,xMax:3,yMin:-2,yMax:2};
       actions.expressionChange('x^2-2');actions.viewportChange(view);await wait();
       const pending=actions.calculate();solves[0].resolve(fixture);await pending;

@@ -1,7 +1,8 @@
 import { BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
 import { createSampleCalculation } from "../calculator/sample-calculations.js";
-import { METHODS, PARAMETER_FIELDS, createIterationColumns } from "../calculator/method-config.js";
+import { METHODS, PARAMETER_FIELDS } from "../calculator/method-config.js";
+import { bindCalculationResult, iterationEmptyState } from "../calculator/calculation-presentation.js";
 import { createCalculationMarkers } from "./calculation-markers.js";
 import { createWorkspacePlot } from "./workspace-plot.js";
 
@@ -49,7 +50,7 @@ export function createWorkspaceController({ state, api, appearance }) {
       const result = await api.solve({ expression: current.expression, method: current.method, parameters: validation.values }, { signal: solverRequest.signal });
       if (destroyed || version !== solverVersion) return;
       const snapshot = { expression: current.expression, method: current.method, parameters: { ...validation.values } };
-      state.update({ calculation: { status: "success", snapshot, result: { ...result, columns: result.columns?.length ? result.columns : createIterationColumns(snapshot.method, current.parameters.tolerance) }, message: "" } });
+      state.update({ calculation: { status: "success", source: "solver", snapshot, result: bindCalculationResult(result, snapshot), message: "" } });
     } catch (error) {
       if (destroyed || version !== solverVersion || error.name === "AbortError") return;
       state.update({ calculation: { status: error instanceof BackendUnavailableError ? "unavailable" : "error", result: null, message: error.message || "The solver request failed. Please try again." } });
@@ -65,7 +66,8 @@ export function createWorkspaceController({ state, api, appearance }) {
       plot.setCalculationMarkers(createCalculationMarkers(next.calculation));
       components.summary.update(next.calculation);
       const result = next.calculation.result;
-      components.table.setData(result?.columns || [], result?.rows || [], next.calculation.status === "stale" ? "Inputs changed. Run another calculation to see updated iterations." : "", next.calculation.notice || "");
+      const empty = iterationEmptyState(next.calculation);
+      components.table.setData(result?.columns || [], result?.rows || [], empty.message, next.calculation.notice || "", empty.title);
     }
     if (next.viewport !== previous.viewport) components.graph.setViewport(next.viewport);
     if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) {

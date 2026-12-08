@@ -54,7 +54,7 @@ The math keyboard always edits the function expression, including when opened fr
 | `app/math_engine/errors.py` | Structured expression, syntax, domain and workload errors |
 | `app/math_engine/numerical_guards.py` | Internal workload policy, strict step checks and residual diagnostics |
 | `app/math_engine/secant_arithmetic.py` | Scale-aware denominator checks and stable secant intercept arithmetic |
-| `app/services/solver_service.py` | Method-specific request validation, compile-once solves and lazy Newton derivative preparation |
+| `app/services/solver_service.py` | Method-specific request validation, compile-once solves, lazy Newton derivative preparation and raw table-row serialization |
 | `app/services/expression_service.py` | Expression/derivative preparation, evaluation and bounded point sampling |
 | `app/services/sampling_service.py` | Validated viewport sampling, bounded midpoint refinement and discontinuity gaps |
 | `app/services/calculation_service.py` | Unrounded calculation snapshots, recorded initial points and trace serialization |
@@ -64,6 +64,7 @@ The math keyboard always edits the function expression, including when opened fr
 | `templates/index.html` | Metadata, Flask static URLs, application mount and module entry |
 | `static/js/main.js` | Mount and page lifecycle cleanup |
 | `static/js/api.js` | Optional solver/sampling HTTP adapters, response checks and explicit unavailable errors |
+| `static/js/format-value.js` | Shared nine-decimal/scientific display formatting, booleans and absent values |
 | `static/js/icons.js` | Shared static SVG icons, no remote icon dependency |
 | `static/appearance/appearance-config.js` | Supported values, labels, versioned schema, defaults and shared validation |
 | `static/appearance/appearance-service.js` | Immutable preferences, root theme attributes, persistence and storage events |
@@ -75,6 +76,7 @@ The math keyboard always edits the function expression, including when opened fr
 | `features/workspace/calculation-markers.js` | Calculation snapshot to initial/root/last-estimate marker mapping |
 | `features/workspace/workspace-state.js` | Instance-local state: active panel, input values, method, parameters, graph bounds, keyboard, calculation status/results |
 | `features/calculator/method-config.js` | Method metadata, visible fields and defaults, reusing the prepared configuration file |
+| `features/calculator/calculation-presentation.js` | Bind results to method schemas using the submitted numeric tolerance; calculation-specific empty-table states |
 | `features/calculator/solve-request.js` | Validate and copy only supported public solver parameters before HTTP requests |
 | `components/app-header/` | Branding and persistent panel/keyboard controls |
 | `components/navigation-rail/` | Panel destinations and active state |
@@ -105,6 +107,14 @@ The iteration table follows the spreadsheet column order, with method-specific c
 Sample row indices begin at 0; the result summary still reports the number of completed iterations. The final header shows the calculation's tolerance (the sample uses `0.000001`), and the cells show **TRUE** when the supplied step is below that tolerance, otherwise **FALSE**. These boolean values are recorded in the sample or supplied by the backend. The table does not calculate convergence. Secant's absolute step heading is `|xᵢ₊₂ − xᵢ₊₁|`, matching the new-versus-previous estimate difference used by the reference sheet's error values; Newton uses `|xᵢ₊₁ − xᵢ|`.
 
 Numbers display up to nine decimal places, with scientific notation for very small or large nonzero values. Stored fixture values retain their precision. On desktop, the Iterations panel uses a content-sized Grid track so both method tables fit without horizontal scrolling when the viewport has sufficient room. Its width is independent of Function/Solver, and its divider can widen it further while respecting the table's minimum width. Left/right placement and both densities are supported. On narrow screens, the panel keeps the stacked layout, and tables scroll internally with the iteration column pinned rather than shrinking the numbers. `createIterationColumns(method, tolerance)` returns independent column definitions with the tolerance header and descriptive tooltips. For the spreadsheet format, Secant rows use `iteration`, `xi`, `xi1`, `fxi`, `fxi1`, `xi2`, `error`, `withinTolerance`; Newton rows use `iteration`, `xi`, `fxi`, `dfxi`, `xi1`, `error`, `withinTolerance`. The backend supplies these values, including the derivative and tolerance boolean. The controller uses the existing method column definitions, while injected adapters may still supply generic `columns`/`rows`.
+
+## Iteration table and result binding
+
+Phase 07 binds one calculation snapshot to the table, summary and graph markers. `solver_service.serialize_iteration_rows()` preserves every completed raw record, including terminal and partial failure rows. Internal record fields remain available without becoming visible columns. `method-config.js` remains the presentation schema; `calculation-presentation.js` fills in those columns when the adapter does not supply a generic schema. Live tolerance headings use the numeric tolerance submitted to the solver, so an input such as `0.00000100` displays `0.000001`. No UI component recalculates the recurrence, tolerance boolean or residual quality.
+
+Exact initial roots show **No updates required**, zero iterations and no dummy row. Failures before any completed update show **No completed updates** with the solver's reason. Loading, invalid, stale and unavailable states have their own table messages. Every update remains available, including runs beyond 50; rows are assembled off-document and inserted together. The table fits the available panel height so its final row stays visible without a second vertical panel scroll. The focusable scroll region supports keyboard navigation to the final row and horizontal scrolling on mobile.
+
+The result summary uses the same number formatter as the table, retains the signed function value, reports the completed count and stopping reason, and displays an em dash for absent values. Hovering a numeric summary value shows its full stored precision. A separate residual warning reflects the solver's diagnostic without adding table columns or changing convergence. Approximate-root markers require both solver convergence and a positive residual-quality diagnostic. Nonconverged results, large residuals and generic adapters without that diagnostic use the available last estimate instead. Sample previews retain **Sample data** provenance, create no calculation markers, and are replaced by a live request when Calculate is pressed.
 
 ## Appearance and layout preferences
 
@@ -386,10 +396,13 @@ python -m pip install -r requirements.txt
 python tests/browser_smoke.py
 python tests/appearance_browser.py
 python tests/graph_browser.py
+python tests/iteration_binding_browser.py
 ```
 
 The smoke suite uses an installed Chrome/Edge/Chromium through its debugging protocol. Set `BROWSER_BINARY` to the executable if auto-detection fails and `SECANTADIA_TEST_URL` for a different local server URL. In restricted test environments that cannot start Chromium's sandbox, `SECANTADIA_BROWSER_NO_SANDBOX=1` is an explicit test-only opt-in; the browser uses a temporary profile and loads the local app.
 
 Checks cover tolerance-only fields/defaults, sample/reset state, rejected client workload settings before fetch, served assets/imports, real module startup, panel persistence, method switching, selected-text insertion with pointer clicks, caret/backspace, numeric and empty-expression validation, real backend results, reset, pan/zoom/reset, resizing, narrow layouts, standalone editor reparenting, discontinuity gaps, cleanup, stale response protection and browser errors. Desktop/mobile screenshots are saved under ignored `.artifacts/`. Test fixtures do not add a backend or alter production capabilities.
 
-The appearance suite checks all eight presets and all 32 preset/position/density combinations, state/selection/component preservation, canvas series/marker recoloring, absence of solver/sampling reruns, modal focus/Escape, actual cross-tab storage events, reloads, system defaults, corrupt/denied storage, reset isolation, and 390px/320px layouts. Semantic text/background pairs (including accents, statuses and button labels) meet 4.5:1, with a lowest measured ratio of approximately 5.26:1; control borders/focus indicators are checked at 3:1. Graph axes, default curves and every semantic marker role are also checked at 3:1 against the graph background. All three suites run in headless Chromium/Edge; screen-reader announcements and other browser engines have not been manually verified.
+The iteration-binding suite checks both live API schemas against the exact labels and order, numeric tolerance headings, terminal-row/summary/marker agreement, equality yielding FALSE, zero-update roots, preserved partial failures, null summary values, signed residuals, diagnostic warnings, text safety and generic adapters. It verifies all 76 Secant and 67 Newton updates in long solves, tiny nonzero scientific steps, keyboard access to the final update, desktop table width, 390px/320px horizontal scrolling, sample provenance, method switching and reset.
+
+The appearance suite checks all eight presets and all 32 preset/position/density combinations, state/selection/component preservation, canvas series/marker recoloring, absence of solver/sampling reruns, modal focus/Escape, actual cross-tab storage events, reloads, system defaults, corrupt/denied storage, reset isolation, and 390px/320px layouts. Semantic text/background pairs (including accents, statuses and button labels) meet 4.5:1, with a lowest measured ratio of approximately 5.26:1; control borders/focus indicators are checked at 3:1. Graph axes, default curves and every semantic marker role are also checked at 3:1 against the graph background. All four browser suites run in headless Chromium/Edge; screen-reader announcements and other browser engines have not been manually verified.

@@ -1,5 +1,5 @@
 """Public input boundary and compile-once root-finding orchestration."""
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from math import isfinite
 
 from app.math_engine.contracts import Method, SolverResult
@@ -27,6 +27,16 @@ class SolveRequest:
     x0: float
     tolerance: float
     x1: float | None = None
+
+
+def serialize_iteration_rows(result: SolverResult) -> list[dict]:
+    """Bind completed records to the existing table keys without recomputation.
+
+    The typed steps already use the presentation keys. Preserve their raw
+    precision and any internal fields; visible columns are selected by the
+    frontend's method-config.js rather than inferred from these dictionaries.
+    """
+    return [asdict(step) for step in result.trace]
 
 
 def _number(parameters: dict, field: str) -> float:

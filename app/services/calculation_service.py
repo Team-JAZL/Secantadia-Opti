@@ -1,7 +1,7 @@
 """Translate one unrounded solver snapshot for the workspace and graph."""
 from dataclasses import asdict
 
-from app.services.solver_service import parse_solve_request, solve_with_initial_points
+from app.services.solver_service import parse_solve_request, serialize_iteration_rows, solve_with_initial_points
 
 
 def calculate(payload: object) -> dict:
@@ -15,6 +15,6 @@ def calculate(payload: object) -> dict:
         "stopCode": result.stop_code.value,
         "stoppingReason": result.reason,
         "residualQuality": asdict(result.residual_quality),
-        "rows": [asdict(row) for row in result.trace],
+        "rows": serialize_iteration_rows(result),
         "initialPoints": initial_points,
     }

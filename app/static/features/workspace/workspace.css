@@ -154,6 +154,10 @@
     min-height: 100%; 
 }
 
+.workspace__view[data-panel="iterations"] {
+    height: 100%;
+}
+
 .workspace__view[data-panel="function"] { 
     display: flex; 
     flex-direction: column; 

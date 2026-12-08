@@ -1,11 +1,12 @@
 import { icon } from "../../js/icons.js";
+import { formatValue } from "../../js/format-value.js";
 
 export function createResultSummary() {
   const element = document.createElement("section");
   element.className = "result-summary";
   element.setAttribute("aria-label", "Calculation result");
   element.setAttribute("aria-live", "polite");
-  element.innerHTML = `<h3 class="result-summary__heading" tabindex="-1">Result</h3><p class="result-summary__notice" hidden></p><div class="result-summary__empty">${icon("graph")}<p></p></div><div class="result-summary__values" hidden><p class="result-summary__status"></p><dl></dl><p class="result-summary__reason"></p></div>`;
+  element.innerHTML = `<h3 class="result-summary__heading" tabindex="-1">Result</h3><p class="result-summary__notice" hidden></p><div class="result-summary__empty">${icon("graph")}<p></p></div><div class="result-summary__values" hidden><p class="result-summary__status"></p><dl></dl><p class="result-summary__reason"></p><p class="result-summary__warning" hidden></p></div>`;
   const empty = element.querySelector(".result-summary__empty");
   const values = element.querySelector(".result-summary__values");
   return {
@@ -35,10 +36,15 @@ export function createResultSummary() {
         const term = document.createElement("dt");
         const detail = document.createElement("dd");
         term.textContent = label;
-        detail.textContent = value === null ? "Unavailable" : String(value);
+        detail.textContent = formatValue(value);
+        if (typeof value === "number") detail.title = String(value);
         list.append(term, detail);
       }
       element.querySelector(".result-summary__reason").textContent = result.stoppingReason;
+      const warning = element.querySelector(".result-summary__warning");
+      warning.hidden = result.residualQuality?.below_tolerance !== false;
+      warning.textContent = warning.hidden ? "" : "Residual warning: |f(root)| is at or above tolerance." +
+        (result.converged ? " A small step does not ensure a small residual." : "");
     },
     destroy() { element.remove(); },
   };
