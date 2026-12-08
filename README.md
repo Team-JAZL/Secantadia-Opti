@@ -4,7 +4,7 @@
 
 ## Install and run
 
-Use Python 3.10 or newer. From `root-finding-tool`:
+Use Python 3.10 or newer. Run these commands from the `Secantadia-Opti` project root:
 
 ```powershell
 python -m venv .venv
@@ -14,6 +14,17 @@ python -m flask --app app:create_app run --debug
 ```
 
 Open <http://127.0.0.1:5000>. On macOS/Linux, activate with `source .venv/bin/activate`. Flask runs the app; the merged requirements also include websockets for browser tests. There is no Node dependency, bundler or frontend framework. Serve through Flask so the template's static URLs and ES modules resolve correctly.
+
+The application lives directly in the project root:
+
+```text
+Secantadia-Opti/
+├── app/              # Flask application, templates and static assets
+├── methods/          # Numerical method scaffolding
+├── tests/            # Browser smoke and appearance checks
+├── README.md
+└── requirements.txt
+```
 
 ## Workspace
 
