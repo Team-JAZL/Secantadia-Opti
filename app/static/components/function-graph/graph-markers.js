@@ -1,4 +1,6 @@
 // Draw semantic calculation markers and their accessible legend.
+import { formatValue } from "../../js/format-value.js";
+
 const ROLES = Object.freeze({
   x0: { token: "initialMarker", shape: "circle" },
   x1: { token: "secondInitialMarker", shape: "square" },
@@ -14,7 +16,7 @@ export function markerAppearance(marker, theme) {
 }
 
 // Draw markers.
-export function drawMarkers(ctx, markers, { toX, toY, width, height }, theme) {
+export function drawMarkers(ctx, markers, { toX, toY, width, height, showValues = true }, theme) {
   const labels = [];
   ctx.textBaseline = "alphabetic";
   for (const marker of markers) {
@@ -37,10 +39,11 @@ export function drawMarkers(ctx, markers, { toX, toY, width, height }, theme) {
     } else ctx.arc(x, y, 4.5, 0, Math.PI * 2);
     if (shape !== "cross") ctx.fill();
     ctx.stroke();
-    if (marker.label) {
+    if (marker.label || marker.shortLabel || showValues) {
       ctx.font = '12px "Segoe UI", sans-serif';
       ctx.textAlign = "left";
-      const label = String(marker.shortLabel || marker.label);
+      const name = String(marker.shortLabel || marker.label || "Point");
+      const label = showValues ? `${name} = ${formatValue(marker.x)}` : name;
       const labelWidth = ctx.measureText(label).width;
       const labelX = Math.max(6, Math.min(x + 9, width - labelWidth - 6));
       let labelY = Math.max(16, Math.min(y - 12, height - 6));

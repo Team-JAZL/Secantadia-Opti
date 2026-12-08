@@ -19,7 +19,10 @@ export function createFunctionGraph({ onViewportChange, onIterationToggle, onIte
     <canvas class="function-graph__canvas" tabindex="0" role="img" aria-label="Coordinate plane. Drag to pan, scroll to zoom. With this plane focused, use arrow keys to pan, plus or minus to zoom, and zero to reset.">Interactive coordinate plane</canvas>
     <div class="function-graph__details">
       <div class="function-graph__label">Coordinate plane · f(x)</div>
-      <div class="function-graph__iteration-slot"></div>
+      <div class="function-graph__settings" role="group" aria-label="Graph display settings">
+        <label class="function-graph__values-toggle"><input type="checkbox" checked><span>Show x values</span></label>
+        <div class="function-graph__iteration-slot"></div>
+      </div>
       <details class="function-graph__annotations" open hidden>
         <summary>Points and guides</summary>
         <ul class="function-graph__legend" aria-label="Graph markers" hidden></ul>
@@ -41,6 +44,7 @@ export function createFunctionGraph({ onViewportChange, onIterationToggle, onIte
   const fitButton = element.querySelector("[data-action='fit']");
   const annotations = element.querySelector(".function-graph__annotations");
   const constructionKey = element.querySelector(".function-graph__construction-key");
+  const pointValues = element.querySelector(".function-graph__values-toggle input");
   const iterations = createGraphIterations({ onToggle: onIterationToggle, onSelect: onIterationSelect });
   element.querySelector(".function-graph__iteration-slot").append(iterations.element);
   let width = 0;
@@ -223,7 +227,7 @@ export function createFunctionGraph({ onViewportChange, onIterationToggle, onIte
       }
       ctx.stroke();
     }
-    drawMarkers(ctx, markers, { toX, toY, width, height }, theme);
+    drawMarkers(ctx, markers, { toX, toY, width, height, showValues: pointValues.checked }, theme);
     ctx.restore();
   }
   // Handle the click event and update local component state.
@@ -232,6 +236,7 @@ export function createFunctionGraph({ onViewportChange, onIterationToggle, onIte
   element.querySelector("[data-action='out']").addEventListener("click", () => zoom(.8), { signal: events.signal });
   element.querySelector("[data-action='reset']").addEventListener("click", resetView, { signal: events.signal });
   fitButton.addEventListener("click", fitMarkers, { signal: events.signal });
+  pointValues.addEventListener("change", scheduleDraw, { signal: events.signal });
   // Handle the wheel event and update local component state.
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
