@@ -2,26 +2,43 @@
 
 ## Description
 
-Secantadia is an interactive web application for finding real roots of a function, where $f(x)=0$, using the Secant and Newton–Raphson methods. It combines a function editor, an interactive Cartesian graph, solver controls, a result summary and an iteration table in one workspace.
+Secantadia is an interactive web app for finding real roots of a function using the **Secant** and **Newton–Raphson** methods. A root is an input $r$ for which:
 
-Secant is the default method and uses two initial guesses. Newton–Raphson uses one initial guess and a symbolic derivative calculated by the application. The interface includes an on-screen math keyboard, adjustable panels and light/dark appearance presets.
+$$
+f(r) = 0
+$$
 
-The application is built with Flask, HTML, CSS and JavaScript. It is a **[CCS 239] Final Project**.
+Enter a function, choose a method and initial guesses, and follow the calculation through an interactive graph, a result summary and an iteration table. The graph can show the secant or tangent line used in each completed update, connecting the numerical steps to their geometric meaning.
+
+The app includes a formatted function editor, an on-screen math keyboard, resizable panels, and light/dark appearance presets. It is built with **Python, Flask, HTML, CSS and JavaScript** as a **[CCS 239] Final Project**.
 
 ## How to install and run
 
-Install **Python 3.10 or newer**, then open a terminal in the project folder containing `main.py` and `requirements.txt`.
+### Requirements
 
-**Windows PowerShell**
+- **Python 3.10 or newer**, with `pip` and `venv` available.
+- A modern web browser with JavaScript enabled.
+- A local copy of this repository. Download and extract it, or clone it with Git.
+
+Open a terminal in the project folder containing `main.py` and `requirements.txt`. The frontend assets are included in the repository; no Node.js installation or frontend build is required.
+
+### Windows PowerShell
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-**macOS or Linux**
+If PowerShell blocks activation, use the environment's Python directly:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
+
+### macOS or Linux
 
 ```bash
 python3 -m venv .venv
@@ -30,259 +47,243 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Open **<http://127.0.0.1:5000>** in your browser. Keep the terminal open while using the app, and press **Ctrl+C** in that terminal to stop it.
+### Open and stop the app
 
-For later sessions, activate the same virtual environment and run `python main.py` from the project folder.
+Open **<http://127.0.0.1:5000>** in your browser. Keep the terminal running while you use the app. Press **Ctrl+C** in that terminal to stop the server.
+
+For later sessions, open a terminal in the same project folder, activate the existing virtual environment, and run `python main.py` again. You only need to reinstall dependencies when they change.
 
 ## How to use the web app
 
-### Enter a function
+### Tutorial 1: Find a root with Secant
 
-1. Select **Function** in the navigation rail.
-2. Type a function of lowercase `x` in the formatted math field, or paste a complete expression such as `x^3 - 2*x - 5` or `cos(x) - x`.
-3. Use your physical keyboard or the on-screen **Math keyboard**. Powers, fractions and roots are editable groups. After typing `x^3`, press **ArrowRight** to continue outside the exponent. Function keys insert templates; fill the argument and use **Exit group** or **Alt+ArrowRight** to continue outside it.
-4. Watch the graph update as you edit the expression. Select one of the expression examples for a starting point.
+Find a root of $f(x)=x^3-2x-5$ using two initial guesses.
 
-Names are case-sensitive. Use the following notation:
+1. Start the app and open it in your browser.
+2. Select **Function** in the navigation rail.
+3. Click the `x^3 - 2*x - 5` example, or paste that expression into the function field. Enter only the expression, without `f(x)=` or `=0`. The graph updates as you edit.
+4. Select **Solver** and choose **Secant** under **Root-finding method**.
+5. Set **Initial guess x₀** to `2`, **Initial guess x₁** to `3`, and **Tolerance** to `0.000001` (equivalently, `1e-6`).
+6. Press **Calculate**.
+7. Read the result summary. For these inputs, expect **Converged**, a root near **2.094551482**, and **6** completed iterations.
+8. Select **Iterations** to inspect how the estimates changed. Row **0** produces the first new estimate, approximately **2.058823529**.
 
-| What to enter | Supported notation | Example |
+### Tutorial 2: Solve the same function with Newton–Raphson
+
+1. Keep `x^3 - 2*x - 5` in the function field.
+2. Open **Solver** and change the method to **Newton–Raphson**. Changing a method or input clears the previous result.
+3. Set **Initial guess x₀** to `2` and **Tolerance** to `0.000001`. This method uses one initial guess; the app calculates the symbolic derivative automatically.
+4. Press **Calculate**. Expect a root near **2.094551482** after **4** completed iterations.
+5. Open **Iterations**. The first row shows $f(2)=-1$, $f'(2)=10$, and the new estimate $x_1=2.1$.
+
+Both methods reach the same root in this example. The number of iterations depends on the function, initial guesses and stopping rule; this example does not establish which method is always faster.
+
+### Tutorial 3: Watch each method on the graph
+
+1. Complete either calculation above.
+2. Enable **Show iterations** on the graph.
+3. Choose an iteration from the dropdown, use the previous/next arrows, or select a row in the iteration table.
+4. For **Secant**, inspect the two current points and the dashed line through them. For **Newton–Raphson**, inspect the current point and its dashed tangent.
+5. Follow the line to its x-axis intercept: this is the next estimate. Vertical guides connect the current points to the x-axis.
+6. Use **Fit** (**Fit calculation markers**) if the relevant points are outside the visible graph. Expand **Points and guides** to inspect their coordinates.
+7. Disable **Show iterations** to return to the initial-point and final-result view.
+
+The graph labels the intercept **Next x** until the accepted converged step, when it becomes **Approximate root**. Calculations with residual warnings retain **Next x**. Selecting a step displays saved calculation values without running the solver again.
+
+### Practice with another function
+
+Repeat the tutorials with `cos(x) - x`, using the following inputs:
+
+| Method | Initial guess x₀ | Initial guess x₁ | Tolerance | Expected root | Completed iterations |
+| --- | --- | --- | --- | --- | --- |
+| Secant | `0` | `1` | `0.000001` | Approximately `0.739085133` | 5 |
+| Newton–Raphson | `1` | Not required | `0.000001` | Approximately `0.739085133` | 4 |
+
+Trigonometric functions use **radians**. Try other initial guesses and inspect how the lines and estimates change. Different guesses can lead to a different root or prevent convergence.
+
+### Entering and editing functions
+
+Use your physical keyboard or the on-screen **Math keyboard**. When typing a power such as `x^3`, press **ArrowRight** at the end of the exponent to continue outside it. Use **Exit group** or **Alt+ArrowRight** to leave a nested group. For fractions, **ArrowUp** and **ArrowDown** move between numerator and denominator. Complete all empty templates before calculating.
+
+Names are case-sensitive. Use lowercase `x` as the variable and the following notation:
+
+| Expression type | Supported input | Example |
 | --- | --- | --- |
-| Variable | Lowercase `x` | `x^2 - 2` |
-| Numbers | Integers, decimals and scientific notation | `2`, `.5`, `1e-3` |
+| Numbers | Integers, decimals, scientific notation | `2`, `.5`, `1e-3` |
 | Constants | `pi` or `π`, and `e` | `sin(pi*x)` |
 | Arithmetic | `+`, `-`, `*`, `/` | `(x+1)/(x-2)` |
-| Powers | `^` | `x^3`, `2^-3` |
+| Powers | `^` | `x^3`, `x^(-2)` |
 | Grouping | Parentheses | `(x+1)^2` |
-| Trigonometric functions | `sin(...)`, `cos(...)`, `tan(...)` | `cos(x)-x` |
-| Exponential and logarithms | `exp(...)`, `ln(...)`, `log(...)` | `exp(x)-3` |
-| Square root and absolute value | `sqrt(...)`, `abs(...)` | `sqrt(x)-1`, `abs(x)-2` |
+| Trigonometry | `sin(...)`, `cos(...)`, `tan(...)` | `cos(x)-x` |
+| Exponentials | `exp(...)` | `exp(x)-3` |
+| Logarithms | `ln(...)` for natural log; `log(...)` for base 10 | `ln(x)-1` |
+| Square root | `sqrt(...)` | `sqrt(x)-1` |
+| Absolute value | `abs(...)` | `abs(x)-2` |
 
-Trigonometric functions use **radians**. `ln(x)` is the natural logarithm, `log(x)` is base 10, and `exp(x)` means $e^x$. Each function takes one parenthesized argument, so type `sin(x)` rather than `sinx`.
+Each named function takes one parenthesized argument: enter `sin(x)`. To square its value, enter `(sin(x))^2`. Use `^` for powers rather than `**`.
 
-Multiplication can be explicit, as in `2*x`, or implicit in supported forms such as `2x`, `3(x+1)` and `(x+1)(x-1)`. Explicit multiplication makes grouping clearer; use `2*e` when multiplying by Euler's constant. Use `^` for powers rather than `**`.
+Explicit multiplication, such as `2*x` or `2*e`, makes grouping clear. Supported implicit forms include `2x`, `3(x+1)` and `(x+1)(x-1)`. Powers associate to the right, so `2^3^2` means `2^(3^2)`; `-x^2` means `-(x^2)`. Use parentheses whenever you need a different grouping.
 
-Powers associate to the right: `2^3^2` means `2^(3^2)`. Powers also take precedence over a leading minus: `-x^2` means `-(x^2)`. Multiplication and division associate to the left, so `2/3*x` means `(2/3)*x`. Use parentheses to express a different grouping.
+Only finite real values are supported. For example, `sqrt(x)` requires $x\geq0$, `ln(x)` and `log(x)` require $x>0$, and a denominator cannot be zero. Negative bases with fractional exponents are unsupported. Even valid starting guesses can produce a later estimate outside the function's domain.
 
-The solver works with finite real values. For example, `sqrt(x)` requires $x\geq0$, `ln(x)` and `log(x)` require $x>0$, and division by zero is undefined. A valid expression can still fail if an initial guess or a later estimate leaves its domain. Negative bases with fractional exponents are unsupported.
+### Understanding results and tolerance
 
-### Run the solver
+The result summary displays the root estimate or last available estimate, the signed value **f(root)**, the completed iteration count, computation time, convergence status and stopping reason. Computation time measures server-side function setup and solving, including derivative preparation when needed; it excludes network time and graph rendering.
 
-1. Select **Solver**.
-2. Choose **Secant** or **Newton–Raphson**.
-3. For **Secant**, enter `x0` and `x1`, normally distinct. For **Newton–Raphson**, enter only `x0`; the app calculates the symbolic derivative automatically.
-4. Enter a positive, finite **Tolerance**, such as `0.000001` or `1e-6`.
-5. Press **Calculate**.
-
-The defaults are Secant, `x0 = 2`, `x1 = 3` and tolerance `0.000001`. Only **Calculate** runs a calculation. The math keyboard's return key opens Solver, and Enter in a numeric field moves through the controls.
-
-The result summary shows the root or last available estimate, its signed function value, the completed iteration count, computation time in milliseconds, convergence status and stopping reason. Computation time uses the same high-resolution monotonic server clock and timing boundaries for both methods: from function setup through solver completion, including symbolic derivative preparation and evaluation when needed. A residual warning means the final function value remains large relative to the initial function values. Check that warning alongside the stopping reason: a small change in estimates does not prove that a mathematical root exists.
-
-For a first calculation, paste `x^3 - 2*x - 5` or choose its example button and use the defaults. Secant completes six updates and estimates a root near **2.094551482**. Newton–Raphson with `x0 = 2` and the same tolerance completes four updates and reaches the same root to the displayed precision.
-
-**Load sample calculation** fills the inputs and displays a recorded example labelled **Sample data**. Press **Calculate** to run the solver using those inputs.
-
-Changing the function, a guess, the tolerance or the method clears the previous result. Switching methods retains the second Secant guess for later use. **Reset** clears the expression and result and restores the default method and parameters.
-
-### Inspect the iterations
-
-Select **Iterations** after a calculation to inspect each completed update.
-
-| Method | Columns shown |
-| --- | --- |
-| Secant | Iteration, $x_i$, $x_{i+1}$, $f(x_i)$, $f(x_{i+1})$, $x_{i+2}$, absolute step, tolerance check |
-| Newton–Raphson | Iteration, $x_i$, $f(x_i)$, $f'(x_i)$, $x_{i+1}$, absolute step, tolerance check |
-
-Row indices start at **0**. The summary count is the number of completed updates, so a calculation with six updates ends at row index 5.
-
-The final column's heading displays the calculation's tolerance. Its cells show **TRUE** when the unrounded absolute step is strictly smaller than that tolerance, and **FALSE** otherwise. Equality is FALSE. This column describes the step comparison; read the summary for the overall stopping reason.
-
-If an initial guess already evaluates to zero, the app shows **No updates required**, zero iterations and an empty table. If a calculation stops with an error, any completed rows remain available with the last valid estimate. A failure before the first completed update has no iteration rows.
-
-Enable **Show iterations** on the graph after a calculation to inspect the method construction. Select an iteration from the dropdown, use the previous/next arrows, or select a table row. The selected row is highlighted while this mode is enabled. Iteration 0 is the first completed update, matching the table.
-
-Each selected Secant step shows the two current points on `f(x)` and the dashed secant line through them. Each Newton–Raphson step shows the current point and the dashed tangent using the solver's symbolic derivative at that point. Dashed vertical guides connect the current points to `y = 0`. The line's x-axis intercept is labelled **Next x** until the selected step is the accepted converged step, when it is labelled **Approximate root**. Exact-root steps can converge without satisfying the step tolerance. Failed calculations and residual warnings retain the **Next x** label.
-
-Turning this setting off restores the initial-point and final-result view. Selecting a step uses the saved unrounded calculation and does not run another solve or move the graph. **Fit calculation markers** brings the selected points and their axis projections into view. Editing inputs clears the construction; the next calculation starts at iteration 0. Sample previews and calculations with no completed updates have no selectable method steps.
-
-Expand **Points and guides** to inspect the coordinate legend. It starts collapsed on small graphs to leave more room for the curve. During iteration mode, hover over a coordinate entry to inspect its unrounded solver values.
-
-Numbers are formatted for readability, while calculations use unrounded values. Small or large values may use scientific notation. On narrow screens, scroll inside the table to see every column.
-
-### Use the graph and workspace controls
-
-- Drag the graph to pan, scroll to zoom, or use its zoom and reset buttons.
-- With the graph focused, use the arrow keys to pan, `+`/`-` to zoom and `0` to reset the view.
-- After a calculation, inspect the labelled initial points, their dashed guides to `y = 0`, and the approximate-root or last-estimate marker. **Fit calculation markers** brings those points and guides into view.
-- Use the header controls to show or hide the input panel and math keyboard. Drag the panel divider to adjust its width.
-- Open **Appearance** to choose Fire, Water, Air or Earth in Light or Dark mode, change panel position, or adjust spacing.
-
-Resetting solver inputs preserves the graph view and appearance. Graph gaps indicate undefined values or suspected discontinuities; sampling can miss narrow features and some discontinuities.
-
-## Structured function editor
-
-The field uses **MathLive 0.109.2**, pinned and vendored in `app/static/vendor/mathlive/0.109.2/`. Flask serves the ES module and all 20 WOFF2 fonts from the same origin through the existing native JavaScript module loading strategy. No CDN, frontend framework, npm installation or build step is required at runtime. Keep `fonts/` alongside the module when deploying; the adapter sets an absolute font URL relative to its own module. Sounds and Compute Engine are disabled. The upstream MIT license and package metadata are included. See [vendor provenance](app/static/vendor/mathlive/0.109.2/README.md).
-
-The implementation follows the [interaction](https://mathlive.io/mathfield/guides/interacting/), [commands](https://mathlive.io/mathfield/guides/commands/), [shortcuts](https://mathlive.io/mathfield/guides/shortcuts/) and [API](https://mathlive.io/mathfield/api/) documentation, checked against the 0.109.2 package's TypeScript declarations and [versioned source](https://github.com/arnog/mathlive/tree/v0.109.2/src/public). Settings that require a mounted field are applied on its `mount` event.
-
-### Editing and navigation
-
-| Input or key | Behavior |
-| --- | --- |
-| `^` / Power | Enter a superscript. `smartSuperscript` is false, so all digits remain in it. Negative, expression and nested exponents work. |
-| ArrowRight | Advance within a group; at the right boundary of a superscript, return to the surrounding expression. |
-| Alt+ArrowRight / Symbols → Exit | Leave the current group, preserving its content. Repeat to leave nested groups. |
-| `/` / Divide | Create a stacked fraction using MathLive's documented `#@` operand selection: the selection or appropriate preceding operand becomes the numerator. Select a sum or enclose it in parentheses first. |
-| `a/b` / Fraction template | Insert an empty numerator and denominator (available in Numbers and Symbols). |
-| ArrowUp / ArrowDown | Navigate numerator and denominator. Arrow keys and Tab also navigate groups using MathLive defaults. |
-| Root / function keys | Insert a root or a parenthesized function template at the saved selection. Fill it, then exit the group. |
-| `sin`, `cos`, `ln`, `exp`, `sqrt`, `pi` | Inline shortcuts give mathematical notation while typing. |
-| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Native MathLive undo and redo; Ctrl+Y also follows platform defaults. |
-
-Selection, replacement, Backspace/Delete, clipboard operations, mouse caret placement and physical input use MathLive's editor. The application's keyboard remains primary; MathLive's automatic virtual keyboard, keyboard toggle and menu toggle are disabled or hidden. The external `f(x)` label is never part of the document. Theme colors come from existing semantic tokens through supported CSS variables and parts. Long content scrolls horizontally within the field; tall expressions expand its height.
-
-### Component and state contract
-
-All editor modules live in `app/static/components/function-editor/`:
-
-| Module | Responsibility |
-| --- | --- |
-| `function-editor.js` | Markup, accessible label/help, explicit validation messages, public methods and snapshot change callbacks. |
-| `mathfield-adapter.js` | The only direct MathLive import/API usage; configuration, templates, commands, focus, selection, paste and deduplicated change notifications. |
-| `expression-codec.js` | Pure tokenization, recursive parsing and serialization; no workspace DOM or evaluation. |
-| `function-editor.css` | Layout and supported MathLive styling hooks mapped to semantic theme tokens. |
-| `features/workspace/workspace-controller.js` | State changes, keyboard callbacks and graph/solver coordination. It never depends on MathLive. |
-
-The public component provides `element`, `getLatex()`, `setLatex(latex)`, `getValue()`, `getSnapshot()`, `insertText(text)`, `insertMath(action)`, `focus()`, `setError(message, source?)`, `destroy()`, and the existing `setConnected()`, `backspace()` and `moveCursor(direction)` helpers. `value` initialization and `setValue(plainExpression)` still accept complete supported backend expressions. They parse and convert to LaTeX once; invalid plain initialization throws without changing the document. Use `setLatex()` for incomplete structured documents. Programmatic replacements emit a change when content differs.
-
-**Callback migration:** `onChange` now receives `{latex, expression, status, message}` instead of a string. Status is `empty`, `incomplete`, `valid` or `unsupported`. `getValue()` returns the normalized backend string only when valid, otherwise `null`; it never returns an older valid value. For example:
-
-```javascript
-{ latex: "x^{}", expression: null, status: "incomplete",
-  message: "Finish the expression before calculating." }
-```
-
-`insertText()` accepts existing application keyboard tokens and complete supported expressions. `insertMath()` accepts `power`, `square`, `cube`, `fraction`, `divide`, `sqrt`, `reciprocal`, `sin`, `cos`, `tan`, `ln`, `log`, `exp`, `abs`, `power-e`, `power-ten`, `left`, `right`, `up`, `down`, `backspace`, `delete`, `exit-group`, `next-placeholder`, `undo` and `redo`.
-
-Workspace state stores `latex`, nullable `expression`, `expressionStatus` and `expressionMessage` separately. Typing updates state without writing back into the field. Reset, sample loading and initial setup explicitly replace the document. Switching panels or appearance keeps the same component. Before Calculate, the controller reads the current snapshot again, so even a pending native input notification cannot submit old content. Incomplete or unsupported input clears plot data, cancels pending work and blocks calculation; its message appears when Calculate is requested. Backend validation remains authoritative.
-
-For explicit document replacement, the adapter uses MathLive's text insertion mode with a math-delimited fragment (`$...$`). In 0.109.2, math-mode `replaceAll` can leave an empty superscript behind; the text-mode replacement clears the complete document and parses its math fragment in a single history operation. This workaround runs only for explicit setters, never while handling input.
-
-### Conversion and limitations
-
-The codec reads MathLive's documented `getValue("latex")` output, including placeholders. A full-coverage lexer and bounded recursive-descent parser build a syntax tree for numbers, `x`, `pi`, `e`, signs, arithmetic, parentheses, braced powers, fractions, roots and the functions listed above. A tree serializer emits explicit multiplication and parenthesized powers/division in the existing Python grammar. For example, `\frac{x+1}{x-1}` becomes `(x+1)/(x-1)`, and `x^{-2}+3` becomes `x^(-2)+3`. Nested fractions retain each numerator/denominator boundary. This does not use ASCIIMath export, regex substitution of nested LaTeX, `eval()` or `new Function()`.
-
-The reverse parser handles complete plain expressions, including scientific notation and supported implicit multiplication, for initialization and plain-text paste. Scientific numbers become a mantissa times a power of ten. Local conversion describes syntax completeness; the Python parser still enforces its own size limits, grammar, finite-real domain and solver rules.
-
-This is a single-variable arithmetic editor. Subscripts, equations, integrals, matrices, indexed roots, arbitrary variables/macros and function-name powers such as `\sin^2(x)` are unsupported; enter `(sin(x))^2` instead. Partial templates remain editable and produce no backend expression. Use ArrowRight or Exit group when you intend to continue outside a root, fraction or power. Native mobile input remains enabled, but real-device IME and mobile OS keyboard behavior require device testing.
-
-### Validation
-
-With the Flask app running, run the focused real-Chromium checks (Chrome/Edge must be installed):
-
-```powershell
-$env:PYTHONPATH = "."
-python tests/function_editor_browser.py
-python tests/browser_smoke.py
-python tests/graph_browser.py
-python tests/integration_browser.py
-python tests/appearance_browser.py
-python tests/iteration_binding_browser.py
-python -m unittest discover -s tests
-```
-
-The focused suite covers physical exponent entry/navigation, fraction grouping and nesting, codec rejection/completeness, numerical roundtrips through the actual Python parser, functions, initialization, selection, clipboard, deletion, history, one-notification edits and stale-submission blocking. Existing suites cover workspace, solver, graph and appearance behavior.
-
-## How the Secant method works
-
-The Secant method estimates a root using the line through two points on the function. The point where that line crosses the x-axis becomes the next estimate. It does not require a derivative or initial guesses on opposite sides of a root.
-
-For the two current estimates $x_i$ and $x_{i+1}$, the update is:
-
-$$
-x_{i+2}
-=
-x_{i+1}
--
-f(x_{i+1})
-\frac{x_{i+1}-x_i}{f(x_{i+1})-f(x_i)}
-$$
-
-The app then uses $x_{i+1}$ and $x_{i+2}$ as the next pair. The absolute step shown in the table is:
-
-$$
-E_i = \left|x_{i+2}-x_{i+1}\right|
-$$
-
-For a submitted tolerance $\varepsilon>0$, the step stopping rule is:
+**Tolerance controls the absolute change between consecutive estimates.** It does not directly specify the distance to the true root or a required value of $f(x)$. For a positive tolerance $\varepsilon$, the step check is:
 
 $$
 E_i < \varepsilon
 $$
 
-The app also stops successfully when an evaluated function value is exactly zero. An exact initial root needs no update; a later exact root can end a calculation even if that row's tolerance cell is FALSE.
+The iteration table displays $E_i$ for each completed update. Its final column is headed by the submitted tolerance and shows **TRUE** only when the unrounded step is strictly smaller than that tolerance. Equality gives **FALSE**. Displayed values are rounded, while calculations and comparisons use unrounded values.
 
-For example, with $f(x)=x^3-2x-5$, $x_0=2$ and $x_1=3$:
+Row numbering starts at **0**. Six completed updates therefore appear as rows **0–5**. The app also accepts a function value that evaluates to exactly zero in floating-point arithmetic, so a successful exact-zero step can have a **FALSE** tolerance cell. An initial guess that already evaluates to zero produces **No updates required**, zero iterations and an empty table.
+
+Always read the stopping reason and any **Residual warning**. The residual is $\lvert f(x)\rvert$; a warning means it remains large relative to the initial function values. A small step or a floating-point zero does not prove the existence or accuracy of a mathematical root. If solving stops early, any completed rows and the last available estimate remain available.
+
+### Samples, reset and workspace controls
+
+- **Load sample calculation** replaces the inputs with a recorded example for the selected method and shows a **Sample data** preview. Press **Calculate** to run those inputs yourself. Recorded previews do not have selectable graph iteration steps.
+- **Reset** clears the function and results and restores Secant with `x0 = 2`, `x1 = 3` and tolerance `0.000001`. It preserves the graph view and appearance.
+- Editing the function, guesses, tolerance or method clears the previous result. Press **Calculate** again after making changes. Enter in a numeric field advances through the solver controls.
+- Drag the graph to pan and scroll to zoom, or use its zoom/reset buttons. With the graph focused, use arrow keys to pan, `+`/`-` to zoom and `0` to reset the view.
+- Use the header controls to show or hide the input panel and math keyboard. Drag the panel divider to resize it; scroll horizontally within the iteration table on narrow screens.
+- Open **Appearance** to choose Fire, Water, Air or Earth in Light or Dark mode, change the input panel position, or adjust spacing.
+
+Graph sampling can miss narrow features and discontinuities. Use the graph to help choose guesses, then inspect the numerical result and the function's domain.
+
+### Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| Function is incomplete or unsupported | Complete every template, check parentheses, and use the supported notation above. |
+| Invalid guesses or tolerance | Enter finite numbers, a strictly positive tolerance, and distinct Secant guesses unless an initial guess is already a root. |
+| Secant function values are equal or too close | Choose guesses with different function values; distinct x-values alone are insufficient. |
+| Newton derivative is zero or unavailable | Choose a differentiable point with a nonzero derivative, or try Secant with valid guesses. |
+| An estimate leaves the domain | Check logarithms, roots and denominators, then choose different starting guesses. |
+| Stagnation, a repeated cycle or an internal safety stop | Inspect the graph, try different guesses, simplify the expression, or use a tolerance feasible at the scale of the inputs. |
+| Residual warning despite convergence | Inspect `f(root)` and the stopping reason; reconsider the guesses, function scale and domain. |
+| Solver backend is not connected | Run `python main.py`, keep the terminal open, and open the local address shown above. |
+
+## How the Secant method works in root-finding
+
+### From two points to the next estimate
+
+The Secant method approximates the curve by a straight line through two current points, $(x_i,f(x_i))$ and $(x_{i+1},f(x_{i+1}))$. The slope of this line is:
 
 $$
-f(2)=-1,\qquad f(3)=16
+m_i = \frac{f(x_{i+1})-f(x_i)}{x_{i+1}-x_i}
 $$
 
+Its equation is:
+
 $$
-x_2 = 3-16\frac{3-2}{16-(-1)}
+y = f(x_{i+1}) + m_i(x-x_{i+1})
+$$
+
+Set $y=0$ and solve for the x-axis intercept to obtain the next estimate:
+
+$$
+x_{i+2} = x_{i+1}
+- \frac{f(x_{i+1})(x_{i+1}-x_i)}{f(x_{i+1})-f(x_i)}
+$$
+
+Start with $x_0$ and $x_1$, compute $x_2$, then keep $x_1$ and $x_2$ as the next pair. Repeat this process, discarding the older point at each update. No symbolic derivative is required.
+
+### Worked example
+
+For $f(x)=x^3-2x-5$, choose $x_0=2$ and $x_1=3$:
+
+$$
+f(2)=-1, \qquad f(3)=16
+$$
+
+The first new estimate is:
+
+$$
+x_2 = 3 - \frac{16(3-2)}{16-(-1)}
 = \frac{35}{17}
 \approx 2.058823529
 $$
 
-The first absolute step is approximately $0.941176471$, so further updates are needed for tolerance $0.000001$.
-
-The method can fail when function values are equal or too close to distinguish safely, when an estimate leaves the function's domain, or when arithmetic becomes nonfinite. It can also stagnate or cycle. The app reports these outcomes with any completed iterations. A fixed internal emergency safeguard can abort excessive computation; there is no user-configurable iteration budget.
-
-## How the Newton–Raphson method works
-
-Newton–Raphson estimates a root using the tangent line at the current point on the function. The tangent's x-axis intercept becomes the next estimate.
-
-For the current estimate $x_i$, the update is:
+The absolute step is:
 
 $$
-x_{i+1} = x_i-\frac{f(x_i)}{f'(x_i)}
+E_0 = \lvert x_2-x_1\rvert
+\approx 0.941176471
 $$
 
-The application calculates $f'(x)$ symbolically from the entered expression. You supply the function, one initial guess and a tolerance.
+With $\varepsilon=10^{-6}$, this first step is too large to stop. Further updates reach approximately $2.094551481542327$ after six completed updates.
 
-The absolute step shown in the table is:
+### Stopping and limitations
 
-$$
-E_i = \left|x_{i+1}-x_i\right|
-$$
-
-As with Secant, the app stops successfully when an evaluated function value is exactly zero or when the unrounded absolute step satisfies:
+For Secant, the app's absolute step is:
 
 $$
-E_i < \varepsilon,\qquad \varepsilon>0
+E_i = \lvert x_{i+2}-x_{i+1}\rvert
 $$
 
-If the initial guess already evaluates to zero, no derivative evaluation or update is required.
+The app accepts a non-stagnating step when $E_i<\varepsilon$, or stops successfully if an evaluated function value is exactly zero. An exact initial root needs no update.
 
-For example, with $f(x)=x^3-2x-5$:
+Secant does not require initial guesses on opposite sides of a root and does not preserve a bracket. Convergence is not guaranteed. Equal or nearly equal function values make the denominator unusable; domain errors, nonfinite arithmetic, stagnation or repeated cycles can also stop the calculation. A fixed internal safeguard limits excessive computation; there is no user-configurable iteration limit.
+
+## How the Newton–Raphson method works in root-finding
+
+### From a tangent to the next estimate
+
+Newton–Raphson uses the tangent to the curve at the current point $(x_i,f(x_i))$. Its slope is the derivative $f'(x_i)$, so the tangent equation is:
 
 $$
-f'(x)=3x^2-2
+y = f(x_i) + f'(x_i)(x-x_i)
 $$
 
-Starting at $x_0=2$:
+Set $y=0$ and solve for the x-axis intercept:
 
 $$
-x_1
-=
-2-\frac{2^3-2(2)-5}{3(2^2)-2}
-=
-2-\frac{-1}{10}
-=
-2.1
+x_{i+1} = x_i - \frac{f(x_i)}{f'(x_i)}
 $$
 
-The first absolute step is $0.1$. Further tangent updates produce a root near $2.094551482$.
+Start with one initial guess $x_0$, calculate the next estimate, and repeat using the tangent at each new point. Secant approximates a slope from two points; Newton–Raphson uses the derivative at one point. The app obtains this derivative symbolically from the entered function.
 
-Newton–Raphson requires a supported, finite, nonzero derivative at each point where an update is attempted. For example, `abs(x)` has no supported derivative at zero, and `sqrt(x)-1` cannot take a Newton update from zero under the app's derivative policy. Some power expressions also have restricted derivative domains.
+### Worked example
 
-A zero derivative, unsupported derivative, invalid-domain estimate, nonfinite arithmetic, stagnation or cycle can stop the calculation. The same fixed internal emergency safeguard applies. Convergence depends on the function and initial guess; a small step or small residual alone does not establish that a mathematical root exists.
+For the same function:
+
+$$
+f(x)=x^3-2x-5, \qquad f'(x)=3x^2-2
+$$
+
+Starting at $x_0=2$ gives:
+
+$$
+f(2)=-1, \qquad f'(2)=10
+$$
+
+Therefore:
+
+$$
+x_1 = 2 - \frac{-1}{10} = 2.1
+$$
+
+The first absolute step is:
+
+$$
+E_0 = \lvert x_1-x_0\rvert = 0.1
+$$
+
+With $\varepsilon=10^{-6}$, more updates are required. The next estimates are approximately $2.094568121$, $2.094551482$ and $2.0945514815423265$, giving four completed updates in total. These displayed approximations are rounded; the solver retains full floating-point values.
+
+### Stopping and limitations
+
+For Newton–Raphson, the app's absolute step is:
+
+$$
+E_i = \lvert x_{i+1}-x_i\rvert
+$$
+
+The app uses the same strict step check, $E_i<\varepsilon$, and exact-zero handling as Secant. If the initial guess evaluates to zero, no derivative evaluation or update is needed.
+
+Every attempted Newton update requires a supported, finite, nonzero derivative at the current point. A horizontal tangent gives a zero denominator; a very small slope can produce a large jump. For example, `abs(x)` has no derivative at zero, and the app cannot take a Newton update for `sqrt(x)-1` starting at zero. Some power expressions also have restricted derivative domains.
+
+Convergence depends on the function and starting guess. Newton–Raphson can leave the domain, diverge, stagnate or cycle, and the app reports these failures with any completed updates. The same internal safeguard and residual checks apply. Inspect the stopping reason and residual alongside the estimated root.
