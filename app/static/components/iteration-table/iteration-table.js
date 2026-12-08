@@ -85,6 +85,9 @@ export function createIterationTable({ onSelect } = {}) {
       for (const [position, row] of rows.entries()) {
         const tr = document.createElement("tr");
         tr.dataset.position = String(position);
+        // Use the solver's terminal tolerance check; never compare rounded values.
+        const withinTolerance = position === rows.length - 1 && row.withinTolerance === true;
+        tr.classList.toggle("iteration-table__row--within-tolerance", withinTolerance);
         for (const column of columns) {
           const cell = document.createElement("td");
           const value = row[column.key];
@@ -92,6 +95,9 @@ export function createIterationTable({ onSelect } = {}) {
           cell.dataset.column = column.key;
           if (column.key === "iteration") cell.dataset.iterationLabel = cell.textContent;
           if (typeof value === "boolean") cell.dataset.boolean = String(value);
+          if (withinTolerance && column.role === "estimate" && Number.isFinite(value)) {
+            cell.classList.add("iteration-table__root");
+          }
           tr.append(cell);
         }
         fragment.append(tr);

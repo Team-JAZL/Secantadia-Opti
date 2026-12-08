@@ -1,11 +1,20 @@
 // Bind one calculation snapshot to table columns and empty states.
-import { createIterationColumns } from "./method-config.js";
+import { createIterationColumns, METHODS } from "./method-config.js";
 
 // Keep generic adapters' explicit schemas; native solves use the method schema and the numeric tolerance in the submitted snapshot, never edited input text.
 export function bindCalculationResult(result, snapshot) {
+  let columns = result.columns;
+  if (!columns?.length) columns = createIterationColumns(snapshot.method, snapshot.parameters.tolerance);
+  else {
+    const methodColumns = METHODS[snapshot.method]?.iterationColumns;
+    // Add client presentation roles to native API schemas while preserving supplied labels and generic adapters.
+    if (methodColumns?.length === columns.length && columns.every((column, index) => column.key === methodColumns[index].key)) {
+      columns = columns.map((column, index) => ({ ...column, role: methodColumns[index].role }));
+    }
+  }
   return {
     ...result,
-    columns: result.columns?.length ? result.columns : createIterationColumns(snapshot.method, snapshot.parameters.tolerance),
+    columns,
   };
 }
 

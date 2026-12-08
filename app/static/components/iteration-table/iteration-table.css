@@ -106,6 +106,18 @@
     color: var(--color-text-muted); 
 }
 
+/* Match TRUE across the terminal row, independently of graph selection. */
+.iteration-table__row--within-tolerance td {
+    color: var(--color-success);
+    font-weight: 600;
+}
+
+.iteration-table__root {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+}
+
 .iteration-table__row--selectable { cursor: pointer; }
 .iteration-table__row--selected td,
 .iteration-table__row--selectable:hover td { background: var(--color-accent-soft); }
@@ -114,10 +126,10 @@
     min-width: 30px;
     min-height: 26px;
     padding: 2px 6px;
-    border: 1px solid var(--color-border);
-    border-radius: 3px;
-    color: var(--color-accent);
-    background: var(--color-surface-raised);
+    border: 0;
+    border-radius: 0;
+    color: inherit;
+    background: transparent;
     font: inherit;
 }
 
