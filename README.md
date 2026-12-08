@@ -21,7 +21,7 @@ The application lives directly in the project root:
 Secantadia-Opti/
 ├── app/              # Flask application, templates and static assets
 ├── methods/          # Pure numerical recurrence interfaces (implementation pending)
-├── tests/            # Foundation/schema regression, browser and appearance checks
+├── tests/            # Expression, foundation/schema, browser and appearance checks
 ├── README.md
 └── requirements.txt
 ```
@@ -39,13 +39,19 @@ The math keyboard always edits the function expression, including when opened fr
 | Module | Responsibility |
 | --- | --- |
 | `app/__init__.py` | Existing Flask factory and home route |
-| `app/math_engine/expressions.py` | Shared parser, compiled expression and real-function protocols |
+| `app/math_engine/expressions.py` | Public compiler entry point and shared callable/parser protocols |
+| `app/math_engine/expression_normalization.py` | Supported notation conversions and original source positions |
+| `app/math_engine/expression_tokens.py` | Full-coverage lexer and implicit multiplication by token adjacency |
+| `app/math_engine/expression_symbols.py` | Exact shared constant/function allowlist |
+| `app/math_engine/expression_ast.py` | Immutable nodes, recursive validation and canonical rendering |
+| `app/math_engine/expression_parser.py` | Bounded parser with mathematical operator precedence |
+| `app/math_engine/expression_evaluation.py` | Reusable compiled function and finite real domain checks |
 | `app/math_engine/differentiation.py` | Derivative preparation protocol |
 | `app/math_engine/contracts.py` | Pure solver interfaces, typed unrounded traces, results and stop codes |
 | `app/math_engine/errors.py` | Structured expression, syntax, domain and workload errors |
 | `app/math_engine/numerical_guards.py` | Internal workload policy, strict step checks and residual diagnostics |
 | `app/services/solver_service.py` | Method-specific request allowlist and structured validation errors |
-| `app/services/expression_service.py` | Reserved for parsing, differentiation and sampling orchestration |
+| `app/services/expression_service.py` | Compile-once preparation, evaluation and bounded point sampling |
 | `app/routes/` | Reserved for HTTP translation and error responses |
 | `methods/secant.py`, `methods/newton_raphson.py` | Reserved for pure numerical recurrences |
 | `templates/index.html` | Metadata, Flask static URLs, application mount and module entry |
@@ -152,13 +158,15 @@ Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base st
 
 **Connected:** Flask serves the page and all static assets.
 
-**Prepared:** The `app/math_engine/` package defines Flask-independent parser/evaluator, differentiation and solver protocols, structured expression/domain errors, typed unrounded method traces, a shared result contract and bounded safeguards. The result holds the last finite approximation and signed function value (both nullable), completed update count, convergence flag, machine-readable stop code, reason, trace, nullable terminal absolute step and a residual-quality diagnostic. Trace keys match the existing method tables exactly.
+**Implemented in Python:** The `app/math_engine/` package provides a restricted expression compiler and real evaluator, exposed through `app/services/expression_service.py`. See the grammar and usage below. The browser remains disconnected from expression HTTP endpoints.
+
+**Prepared:** Differentiation and solver protocols, structured expression/domain errors, typed unrounded method traces, a shared result contract and bounded safeguards. The result holds the last finite approximation and signed function value (both nullable), completed update count, convergence flag, machine-readable stop code, reason, trace, nullable terminal absolute step and a residual-quality diagnostic. Trace keys match the existing method tables exactly.
 
 Tolerance is the only user-configurable stopping criterion. Secant shows `x0`, `x1` and tolerance; Newton shows `x0` and tolerance. Defaults remain Secant, `x0 = 2`, `x1 = 3`, tolerance `0.000001`. Hidden `x1` survives method changes and Newton sample loading. Both client request validation and `parse_solve_request()` accept only the method's guesses and a positive finite tolerance, alongside expression/method metadata. Unknown or legacy workload fields are rejected, including fields supplied outside `parameters`. Future routes must translate `SolverRequestError` into a JSON HTTP 400; no solver route is registered in this phase.
 
-`numerical_guards.py` centralizes the internal emergency ceiling of 10,000 completed updates, the function-evaluation budget, bounded cycle history and expression/sampling size caps. These are protective aborts, never user settings or normal convergence criteria. `SolveGuard` supports a smaller private ceiling for isolated tests only; request validation cannot inject it. Future parsers/differentiators/samplers must enforce the declared size caps, and method loops must charge work before updates/evaluations. Strict absolute step `error < tolerance` and exact evaluated zero are the only successful stop codes; stagnation, cycles, domain failures, invalid updates and resource exhaustion cannot claim convergence. A small residual is diagnostic only.
+`numerical_guards.py` centralizes the internal emergency ceiling of 10,000 completed updates, the function-evaluation budget, bounded cycle history and expression/sampling size caps. These are protective aborts, never user settings or normal convergence criteria. `SolveGuard` supports a smaller private ceiling for isolated tests only; request validation cannot inject it. The compiler and point sampler enforce the declared expression/sampling caps. Future differentiators and method loops must also bound work and charge updates/evaluations. Strict absolute step `error < tolerance` and exact evaluated zero are the only successful stop codes; stagnation, cycles, domain failures, invalid updates and resource exhaustion cannot claim convergence. A small residual is diagnostic only.
 
-**Pending:** Restricted mathematical parser/evaluator, differentiation implementation, function sampling, and numerical recurrences in `methods/secant.py` and `methods/newton_raphson.py`. Services will orchestrate these pure modules; routes will translate HTTP requests and results. No solver or expression endpoint is registered, and this foundation does not calculate expressions or roots. Normal Calculate validates required finite guesses and positive tolerance, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. The optional sample preview continues to use labeled recorded fixtures.
+**Pending:** Differentiation, continuity-aware graph sampling, HTTP translation, and numerical recurrences in `methods/secant.py` and `methods/newton_raphson.py`. They should reuse the same prepared expression callable. No solver or expression endpoint is registered. Normal Calculate validates required finite guesses and positive tolerance, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. The optional sample preview continues to use labeled recorded fixtures.
 
 Once actual routes exist, configure the adapter at the mount point in `static/js/main.js`:
 
@@ -176,15 +184,59 @@ These URLs are examples, not existing routes. Configure either capability indepe
 
 `graph.setSeries(series)` and `graph.setMarkers(markers)` accept the same arrays directly. `getViewport()`/`setViewport(bounds)` expose graph bounds, and `setStatus(message)` manages its connection/error message. Sampling is debounced after expression/view changes; solving happens only on Calculate. Both request paths abort superseded work and reject late responses. Connect and test the real parser/algorithms separately; the browser suite uses isolated fixtures only to test display and request lifecycle behavior.
 
+## Function validation, normalization and evaluation
+
+The compiler accepts a single real function of lowercase `x`. Names are case-sensitive. It reads every input character and constructs its own mathematical AST; it uses no dynamic code execution, variable replacement, symbolic simplification or third-party parser dependency.
+
+| Syntax | Convention |
+| --- | --- |
+| Numbers | ASCII decimal and scientific notation, such as `2`, `.5`, `1.`, `1e-3`, `1E+2`; literals must be finite |
+| Names | `x`, `pi` or `π`, and `e`; no other variables |
+| Functions | Exactly one parenthesized argument for `sin`, `cos`, `tan`, `exp`, `ln`, `log`, `sqrt`, `abs` |
+| Logs and trig | `ln` is natural log, `log` is base 10, trig uses radians |
+| Operators | `+ - * / ^`, parentheses and unary `+`/`-`; signed operands such as `x+-2` and `--x` are allowed; `**` is rejected |
+| Precedence | Powers associate right: `2^3^2 = 2^(3^2)`; power precedes leading signs: `-x^2 = -(x^2)`; signed exponents such as `2^-3` are allowed |
+| Products | Explicit multiplication and token adjacency: `2x`, `3(x+1)`, `(x+1)(x-1)`, `x(x+1)`, `2sin(x)`, `2exp(x)`, `2π`; multiplication/division associate left, so `2/3x = (2/3)*x`; use `2/(3x)` for the alternative |
+| Normalization | Trim outer whitespace; map `−` to `-`, `×`/`·` to `*`, `÷` to `/`; a contiguous superscript integer run has an optional leading `⁺`/`⁻`, so `x²³` means `x^23` and `x⁻²` means `x^(-2)` |
+| Optional label | Strip one anchored lowercase `f(x)=` or `y=` (with optional whitespace); other equations or equals signs are rejected |
+
+Whitespace separates tokens rather than joining them. Complete adjacent identifiers such as `sinx`, `xy`, `xsin(x)` and `pi2` are rejected; use an explicit operator or separate unambiguous tokens. Adjacent number literals (`2 3`, `1.2.3`) are rejected. A number immediately followed by `e`/`E` must have a complete scientific exponent, except the exact function name `exp`; write `2*e` for multiplication by Euler's constant. Accessors, assignments, indexing, arrays, strings, object syntax and unexpected punctuation are unsupported. `sqrt(x)` uses the function spelling; a standalone `√` is unsupported.
+
+Syntax validation does not evaluate the function: `sqrt(x)`, `ln(x)` and even `1/0` compile, and domain checks run for each x. Division by zero, negative square roots, nonpositive logarithm arguments and `0^0` raise `ExpressionDomainError`. Zero to a negative power is undefined. Negative bases require an integer-valued exponent; fractional exponents, including `(-8)^(1/3)`, are rejected rather than inferred as real roots. Every intermediate result must be finite; floating-point underflow to zero is accepted. No cancellation removes holes: `(x^2-1)/(x-1)` still fails at x=1, and `0*(1/x)` still fails at x=0. Constant functions, including zero, are valid.
+
+For `tan(t)`, the evaluator rejects `abs(cos(t)) <= 1e-12` as at or too close to a pole at an odd multiple of `pi/2`; other finite arguments use Python's floating-point math functions. Inputs must be finite Python `int`/`float` values, excluding booleans; numeric strings, complex values and integers too large for a finite float are rejected even for constant functions.
+
+```python
+from app.services.expression_service import (
+    prepare_expression, evaluate_expression, sample_expression,
+)
+
+function = prepare_expression("f(x)=2x²−3x+1")  # Compile once per solve/request.
+assert function.source == "f(x)=2x²−3x+1"       # Original raw text is preserved.
+assert function.canonical == "(((2*(x^2))-(3*x))+1)"
+assert evaluate_expression(function, 2) == 3
+assert function(2) == 3                        # Same callable for future methods.
+points = sample_expression(function, [0, 1, 2])
+assert [point.value for point in points] == [1, 0, 3]
+```
+
+`CompiledExpression` exposes read-only `source`, `canonical`, and the recursively validated immutable `ast`. Canonical text uses explicit products and parentheses. `prepare_expression()` and `math_engine.expressions.compile_expression()` use the same restricted compiler; `evaluate_expression()` and `sample_expression()` consume the compiled callable without reparsing. A future differentiator can inspect its AST instead of parsing a second notation or substituting into strings.
+
+`sample_expression()` returns ordered `ExpressionSample` records (`x`, nullable `value`, nullable `error_code` and `reason`). A finite x outside the function domain produces a failed sample; an invalid x fails the request. These records are point evaluations, not graph polylines: a future viewport sampler must detect discontinuities and insert gaps before sending graph series.
+
+Failures share `ExpressionError` with `code`, `reason` and nullable `position`. Syntax errors use `expression_syntax` and zero-based offsets into the original raw source, including after label removal and Unicode conversion. Per-point domain failures use `expression_domain`; workload failures use `expression_resource`. Services propagate these structured errors for future routes to translate.
+
+Compiler limits are fixed in `app/math_engine/numerical_guards.py`: 512 raw characters **before trimming**, 256 tokens **including inserted multiplication** (excluding the end marker), 256 AST nodes and depth 32. Parsing also bounds grouping, sign and power recursion to 32 levels including the root. Point sampling caps even lazy/infinite iterables at 1,001 evaluations. There are no request-controlled expression budgets. Each evaluation visits at most the validated node count, and each sample request reuses that same tree.
+
 ## Checks
 
-Run the foundation and exact table-schema regressions without a server:
+Run the expression, foundation and exact table-schema regressions without a server:
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-These check public request allowlists (including legacy/hidden budgets), invalid numeric inputs, exact trace/table keys and labels, strict tolerance boundaries, residual diagnostics, exact zero, failed updates, stagnation, cycles, emergency exhaustion and bounded bookkeeping. No additional test dependency is needed.
+These check the reference expression examples, every supported function, Unicode/scientific notation, implicit multiplication, precedence, canonical rendering, malformed/unsafe syntax, original error offsets, domain holes, power/tan/overflow policies, compile-once reuse and workload limits. They also check public request allowlists (including legacy/hidden budgets), invalid numeric inputs, exact trace/table keys and labels, strict tolerance boundaries, residual diagnostics, exact zero, failed updates, stagnation, cycles, emergency exhaustion and bounded bookkeeping. No additional test dependency is needed.
 
 With Flask running, install the requirements and run:
 

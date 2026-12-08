@@ -1,7 +1,7 @@
 """Internal workload policy and shared stopping checks, never request settings.
 
-Future parsers must check length before parsing and bound their tree by node
-count/depth before compilation/differentiation. Samplers cap points and charge
+Parsers check length before parsing and bound their tree by token/node count
+and depth before evaluation/differentiation. Samplers cap points and charge
 every function evaluation. Method loops charge work before doing it and record
 only completed, finite updates. A protective abort never means convergence.
 """
@@ -14,6 +14,7 @@ from .contracts import ResidualQuality, StopCode
 EMERGENCY_UPDATE_CEILING = 10_000
 FUNCTION_EVALUATION_CEILING = 40_002
 EXPRESSION_LENGTH_CEILING = 512
+EXPRESSION_TOKEN_CEILING = 256
 EXPRESSION_NODE_CEILING = 256
 EXPRESSION_DEPTH_CEILING = 32
 SAMPLING_POINT_CEILING = 1_001
