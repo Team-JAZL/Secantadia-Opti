@@ -106,6 +106,21 @@
     color: var(--color-text-muted); 
 }
 
+.iteration-table__row--selectable { cursor: pointer; }
+.iteration-table__row--selected td,
+.iteration-table__row--selectable:hover td { background: var(--color-accent-soft); }
+.iteration-table__row--selected td:first-child { box-shadow: inset 3px 0 var(--color-accent); }
+.iteration-table td button {
+    min-width: 30px;
+    min-height: 26px;
+    padding: 2px 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 3px;
+    color: var(--color-accent);
+    background: var(--color-surface-raised);
+    font: inherit;
+}
+
 .iteration-table__scroll-hint { 
     margin: 10px 0 0; 
     color: var(--color-text-muted); 

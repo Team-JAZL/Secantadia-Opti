@@ -10,6 +10,8 @@ export function createCalculationMarkers(calculation) {
   // Map each input to its presentation value.
   const markers = (result.initialPoints || []).map(point => ({
     ...point,
+    projectToAxis: true,
+    shortLabel: point.role === "x1" ? "x₁" : "x₀",
     label: `${point.role === "x1" ? "x₁" : "x₀"} (${format(point.x)}, ${format(point.y)})`,
   }));
   if (!Number.isFinite(result.root)) return markers;
@@ -17,10 +19,11 @@ export function createCalculationMarkers(calculation) {
   const residualOK = assessment === true;
   const accepted = result.converged && residualOK;
   if (accepted) {
-    markers.push({ x: result.root, y: 0, role: "approximate-root", label: `Approximate root (${format(result.root)}, 0)`, description: result.stoppingReason });
+    markers.push({ x: result.root, y: 0, role: "approximate-root", shortLabel: "Approximate root", label: `Approximate root (${format(result.root)}, 0)`, description: result.stoppingReason });
   } else if (Number.isFinite(result.functionValue)) {
     markers.push({
-      x: result.root, y: result.functionValue, role: "last-estimate",
+      x: result.root, y: result.functionValue, role: "last-estimate", projectToAxis: true,
+      shortLabel: "Last estimate",
       label: !result.converged ? "Last estimate (not converged)" : assessment === false
         ? "Last estimate (residual warning)" : "Last estimate (residual quality unavailable)",
       description: result.stoppingReason,

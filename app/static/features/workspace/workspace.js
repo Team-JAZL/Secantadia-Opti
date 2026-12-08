@@ -49,10 +49,10 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   const navigation = createNavigationRail({ onNavigate: actions.navigate });
   const editor = createFunctionEditor({ onChange: actions.expressionChange });
   const solver = createSolverControls({ onMethodChange: actions.methodChange, onParameterChange: actions.parameterChange, onCalculate: actions.calculate, onReset: actions.reset, onLoadSample: actions.loadSample });
-  const graph = createFunctionGraph({ onViewportChange: actions.viewportChange });
+  const graph = createFunctionGraph({ onViewportChange: actions.viewportChange, onIterationToggle: actions.showIterations, onIterationSelect: actions.selectIteration });
   const keyboard = createMathKeyboard({ onAction: actions.keyboardAction, onClose: actions.closeKeyboard });
   const summary = createResultSummary();
-  const table = createIterationTable();
+  const table = createIterationTable({ onSelect: actions.selectIteration });
   element.querySelector(".workspace__header").append(header.element);
   element.querySelector(".workspace__navigation").append(navigation.element);
   element.querySelector(".workspace__editor-slot").append(editor.element);

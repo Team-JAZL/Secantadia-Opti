@@ -4,7 +4,7 @@ import { defaultInputs } from "./workspace-state.js";
 import { createSampleCalculation } from "../calculator/sample-calculations.js";
 import { METHODS, PARAMETER_FIELDS } from "../calculator/method-config.js";
 import { bindCalculationResult, iterationEmptyState } from "../calculator/calculation-presentation.js";
-import { createCalculationMarkers } from "./calculation-markers.js";
+import { createCalculationIteration, calculationIterationRows } from "./calculation-iteration.js";
 import { createWorkspacePlot } from "./workspace-plot.js";
 
 // Create workspace controller.
@@ -16,6 +16,7 @@ export function createWorkspaceController({ state, api, appearance }) {
   let plot;
   let solverVersion = 0;
   let destroyed = false;
+  let iterationView = { enabled: false, index: 0 };
 
   // Open the selected workspace panel and restore it if collapsed.
   function navigate(activePanel) { state.update({ activePanel, panelCollapsed: false }); }
@@ -73,6 +74,14 @@ export function createWorkspaceController({ state, api, appearance }) {
       state.update({ calculation: { status: expressionError || fieldError ? "invalid" : error instanceof BackendUnavailableError ? "unavailable" : "error", result: null, message: error.message || "The solver request failed. Please try again." } });
     }
   }
+  // Bind one selected trace step without sampling the function or running another solve.
+  function renderCalculationGraph(calculation) {
+    const scene = createCalculationIteration(calculation, iterationView);
+    plot.setCalculationMarkers(scene.markers);
+    components.graph.setConstruction?.(scene.construction);
+    components.graph.setIterationState?.(scene.controls);
+    components.table.setSelection?.(iterationView.enabled && scene.controls.rows.length > 0, scene.controls.index);
+  }
   // Apply changed workspace state to the owned components and graph.
   function render(next, previous = {}) {
     components.header.update(next);
@@ -81,11 +90,12 @@ export function createWorkspaceController({ state, api, appearance }) {
     if (next.expression !== previous.expression) components.editor.setValue(next.expression);
     if (next.method !== previous.method || next.parameters !== previous.parameters || next.calculation !== previous.calculation) components.solver.update(next);
     if (next.calculation !== previous.calculation) {
-      plot.setCalculationMarkers(createCalculationMarkers(next.calculation));
+      iterationView = { ...iterationView, index: 0 };
       components.summary.update(next.calculation);
       const result = next.calculation.result;
       const empty = iterationEmptyState(next.calculation);
       components.table.setData(result?.columns || [], result?.rows || [], empty.message, next.calculation.notice || "", empty.title);
+      renderCalculationGraph(next.calculation);
     }
     if (next.viewport !== previous.viewport) components.graph.setViewport(next.viewport);
     if (next.expression !== previous.expression || (next.viewport !== previous.viewport && (!previous.viewport || next.viewportChangeSource !== "resize"))) {
@@ -126,6 +136,21 @@ export function createWorkspaceController({ state, api, appearance }) {
     viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
     // Resize panel.
     resizePanel(width) { state.update(state.get().activePanel === "iterations" ? { iterationPanelWidth: width } : { panelWidth: width }); },
+    // Enable method constructions only after an explicit graph setting change.
+    showIterations(enabled) {
+      const calculation = state.get().calculation;
+      if (!calculationIterationRows(calculation).length) return;
+      iterationView = { ...iterationView, enabled: Boolean(enabled) };
+      renderCalculationGraph(calculation);
+    },
+    // Select a completed update by trace position, including its computed next estimate.
+    selectIteration(index) {
+      const calculation = state.get().calculation;
+      const rows = calculationIterationRows(calculation);
+      if (!iterationView.enabled || !Number.isSafeInteger(index) || index < 0 || index >= rows.length) return;
+      iterationView = { ...iterationView, index };
+      renderCalculationGraph(calculation);
+    },
     calculate,
     // Replace inputs with a labelled reference preview and cancel pending solves.
     loadSample() {
