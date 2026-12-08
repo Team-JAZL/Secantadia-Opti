@@ -16,16 +16,16 @@ export function createWorkspacePlot({ api, graph, editor }) {
     // Set calculation markers.
     setCalculationMarkers(markers) { calculationMarkers = markers; renderMarkers(); },
     // Schedule.
-    schedule({ expression, viewport }, { clear = false } = {}) {
+    schedule({ expression, expressionStatus, viewport }, { clear = false } = {}) {
       clearTimeout(timer);
       request?.abort();
       const currentVersion = ++version;
-      if (clear || !expression.trim()) {
+      if (clear || !expression) {
         graph.setSeries([]);
         samplingMarkers = [];
         renderMarkers();
       }
-      if (!expression.trim()) { graph.setStatus("Enter a function to plot"); return; }
+      if (!expression) { graph.setStatus(expressionStatus === "incomplete" ? "Complete the expression to plot" : expressionStatus === "unsupported" ? "Use supported notation to plot" : "Enter a function to plot"); return; }
       if (!api.capabilities.sampling) { graph.setStatus("Expression plotting is not connected yet"); return; }
       if (!viewport) return;
       graph.setStatus("Sampling function…");

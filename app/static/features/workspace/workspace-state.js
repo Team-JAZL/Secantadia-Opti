@@ -3,7 +3,7 @@ import { DEFAULT_METHOD, DEFAULT_PARAMETERS } from "../calculator/method-config.
 
 // Return fresh default inputs and an empty calculation state.
 export function defaultInputs() {
-  return { expression: "", method: DEFAULT_METHOD, parameters: { ...DEFAULT_PARAMETERS }, calculation: { status: "idle", result: null, message: "" } };
+  return { latex: "", expression: null, expressionStatus: "empty", expressionMessage: null, method: DEFAULT_METHOD, parameters: { ...DEFAULT_PARAMETERS }, calculation: { status: "idle", result: null, message: "" } };
 }
 
 // Create isolated state with subscriptions and immutable snapshot replacement.
