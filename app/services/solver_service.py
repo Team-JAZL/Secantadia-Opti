@@ -1,5 +1,6 @@
 # Public input boundary and compile-once root-finding orchestration.
 from dataclasses import dataclass
+from time import perf_counter_ns
 
 from app.math_engine.contracts import Method, SolverResult, StopCode
 from app.math_engine.errors import ExpressionDomainError
@@ -108,7 +109,8 @@ def solve_secant(request: SolveRequest) -> SolverResult:
 
 
 # Record initial values from the same checked evaluations used by the solve.
-def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list[dict]]:
+def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list[dict], float]:
+    started_ns = perf_counter_ns()
     expression = prepare_expression(request.expression)
     initial = {"x0": request.x0}
     if request.method == "secant":
@@ -125,6 +127,7 @@ def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list
         return value
 
     result = _solve_prepared(request, expression, evaluate)
+    computation_time_ms = (perf_counter_ns() - started_ns) / 1_000_000
     if request.method == "secant" and request.x0 == request.x1 and result.stop_code != StopCode.EXACT_ZERO:
         raise SolverRequestError("Distinct initial guesses are required unless an initial guess evaluates to zero.", field="x1")
     for x in initial.values():
@@ -134,4 +137,4 @@ def solve_with_initial_points(request: SolveRequest) -> tuple[SolverResult, list
             except ExpressionDomainError:
                 pass
     points = [{"x": x, "y": values[x], "role": role} for role, x in initial.items() if x in values]
-    return result, points
+    return result, points, computation_time_ms

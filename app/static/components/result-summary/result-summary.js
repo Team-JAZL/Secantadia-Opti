@@ -45,6 +45,15 @@ export function createResultSummary() {
         if (typeof value === "number") detail.title = String(value);
         list.append(term, detail);
       }
+      if (Number.isFinite(result.computationTimeMs) && result.computationTimeMs >= 0) {
+        const term = document.createElement("dt");
+        const detail = document.createElement("dd");
+        term.textContent = "Computation time";
+        detail.className = "result-summary__time";
+        detail.textContent = `${result.computationTimeMs.toFixed(6)} ms`;
+        detail.title = `${result.computationTimeMs} ms. Measured on the server from function setup through solver completion, including derivative computation when needed. Excludes network, graph preparation and rendering.`;
+        list.append(term, detail);
+      }
       element.querySelector(".result-summary__reason").textContent = result.stoppingReason;
       const warning = element.querySelector(".result-summary__warning");
       warning.hidden = !(result.residualWarning ?? (residualAssessment(result) === false));

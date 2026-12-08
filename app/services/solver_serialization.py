@@ -52,6 +52,8 @@ def _finite_number(value):
 
 # Fail before HTTP serialization if an internal result violates its shape.
 def validate_solver_response(data: dict, method: Method) -> None:
+    if not _finite_number(data["computationTimeMs"]) or data["computationTimeMs"] < 0:
+        raise ValueError("Computation time must be finite, nonnegative milliseconds.")
     if type(data["converged"]) is not bool or data["converged"] != (data["stopCode"] in (StopCode.EXACT_ZERO, StopCode.TOLERANCE)):
         raise ValueError("Only an exact zero or strict step tolerance may claim convergence.")
     if not isinstance(data["stoppingReason"], str) or data["stopCode"] not in {code.value for code in StopCode}:
@@ -100,8 +102,10 @@ def validate_solver_response(data: dict, method: Method) -> None:
 
 
 # Serialize one finite result, its unrounded trace and evaluated initial points.
-def serialize_solver_result(result: SolverResult, *, method: Method, tolerance: float, initial_points: list[dict]) -> dict:
+def serialize_solver_result(result: SolverResult, *, method: Method, tolerance: float,
+                            initial_points: list[dict], computation_time_ms: float) -> dict:
     data = {
+        "computationTimeMs": computation_time_ms,
         "root": result.approximation,
         "functionValue": result.function_value,
         "iterations": result.updates,

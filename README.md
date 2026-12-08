@@ -75,7 +75,7 @@ The solver works with finite real values. For example, `sqrt(x)` requires $x\geq
 
 The defaults are Secant, `x0 = 2`, `x1 = 3` and tolerance `0.000001`. Only **Calculate** runs a calculation. The math keyboard's return key opens Solver, and Enter in a numeric field moves through the controls.
 
-The result summary shows the root or last available estimate, its signed function value, the completed iteration count, convergence status and stopping reason. A residual warning means the final function value remains large relative to the initial function values. Check that warning alongside the stopping reason: a small change in estimates does not prove that a mathematical root exists.
+The result summary shows the root or last available estimate, its signed function value, the completed iteration count, computation time in milliseconds, convergence status and stopping reason. Computation time uses the same high-resolution monotonic server clock and timing boundaries for both methods: from function setup through solver completion, including symbolic derivative preparation and evaluation when needed. A residual warning means the final function value remains large relative to the initial function values. Check that warning alongside the stopping reason: a small change in estimates does not prove that a mathematical root exists.
 
 For a first calculation, enter `x^3 - 2*x - 5` and use the defaults. Secant completes six updates and estimates a root near **2.094551482**. Newton–Raphson with `x0 = 2` and the same tolerance completes four updates and reaches the same root to the displayed precision.
 

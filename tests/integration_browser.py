@@ -22,7 +22,8 @@ def check_boundary_contracts(browser):
       const corrupt=[d=>d.iterations++,d=>d.root=null,d=>d.rows[0].xi=Infinity,d=>d.rows[0].error=NaN,
         d=>d.rows[0].withinTolerance='TRUE',d=>d.rows[0].iteration=8,d=>d.columns[0].key='wrong',
         d=>d.stopCode=42,d=>d.stopCode='domain_error',d=>d.absoluteStep=-1,d=>d.absoluteStep=4,d=>d.residualWarning='yes',d=>d.residualWarning=true,
-        d=>d.residualQuality.absolute_residual=Infinity,d=>d.initialPoints[0].y=NaN,d=>d.internal={value:Infinity}];
+        d=>d.residualQuality.absolute_residual=Infinity,d=>d.initialPoints[0].y=NaN,d=>d.internal={value:Infinity},
+        d=>d.computationTimeMs=-1,d=>d.computationTimeMs=Infinity,d=>d.computationTimeMs=null,d=>d.computationTimeMs='1'];
       const shapes=isSolverResult(good,'secant')&&corrupt.every(change=>{const d=structuredClone(good);change(d);return !isSolverResult(d,'secant')});
       const unavailable={root:null,functionValue:null,iterations:0,converged:false,stoppingReason:'Undefined initial value',stopCode:'domain_error',absoluteStep:null,columns:[],rows:[]};
       const nullable=isSolverResult(unavailable,'newton')&&!isSolverResult({...unavailable,converged:true},'newton');
@@ -67,7 +68,7 @@ def check_live_input_workflow(browser):
       const rows=()=>document.querySelectorAll('.iteration-table tbody tr').length;
       const markers=()=>document.querySelectorAll('.function-graph__legend li').length;
       const calculate=async expected=>{document.querySelector('.solver-controls__calculate').click();await until(()=>status()===expected)};
-      const bound=()=>{const {result:r}=requests.at(-1);return rows()===r.iterations&&Number(document.querySelectorAll('.result-summary dd')[2].textContent)===r.iterations&&r.iterations===r.rows.length};
+      const bound=()=>{const {result:r}=requests.at(-1);const time=document.querySelector('.result-summary__time');return rows()===r.iterations&&Number(document.querySelectorAll('.result-summary dd')[2].textContent)===r.iterations&&r.iterations===r.rows.length&&Number.isFinite(r.computationTimeMs)&&r.computationTimeMs>=0&&time?.textContent===`${r.computationTimeMs.toFixed(6)} ms`&&time.previousElementSibling.textContent==='Computation time'};
       try {
         document.querySelector('.solver-controls__reset').click();
         expression('x^2-2');parameter('x0','+1e0');parameter('x1','2.');parameter('tolerance','1e-6');
@@ -79,7 +80,7 @@ def check_live_input_workflow(browser):
         await calculate('success');
         const secant=requests.length===1&&requests[0].status===200&&requests[0].result.converged&&bound()&&markers()===3;
         parameter('x1','7.25');method('newton');
-        const cleared=status()==='stale'&&rows()===0&&markers()===0;
+        const cleared=status()==='stale'&&rows()===0&&markers()===0&&document.querySelector('.result-summary__values').hidden;
         await calculate('success');
         const newton=requests.at(-1).request.method==='newton'&&!Object.hasOwn(requests.at(-1).request.parameters,'x1')&&bound()&&markers()===2;
         method('secant');
@@ -100,10 +101,10 @@ def check_live_input_workflow(browser):
             document.querySelector('.result-summary__status').textContent==='Did not converge';
         }
         method('secant');expression('x^2-1');parameter('x0','1');parameter('x1','1');await calculate('success');
-        const exact=requests.at(-1).result.iterations===0&&requests.at(-1).result.absoluteStep===null&&rows()===0&&markers()===3;
+        const exact=requests.at(-1).result.iterations===0&&requests.at(-1).result.absoluteStep===null&&rows()===0&&markers()===3&&bound();
         const count=requests.length;
         document.querySelector('.solver-controls__sample-button').click();await wait(300);
-        const preview=requests.length===count&&!document.querySelector('.result-summary__notice').hidden&&markers()===0;
+        const preview=requests.length===count&&!document.querySelector('.result-summary__notice').hidden&&markers()===0&&!document.querySelector('.result-summary__time');
         document.querySelector('.app-header__appearance').click();document.querySelector('[data-element=water][data-mode=dark]').click();document.querySelector('.appearance-settings__close').click();
         document.querySelector('[data-action=in]').click();await wait(350);
         const incidental=requests.length===count;
@@ -117,7 +118,7 @@ def check_live_input_workflow(browser):
       } finally {globalThis.fetch=original}
     })()""")
     assert all(result.values()), result
-    print("PASS: Calculate-only real solves, both methods, field/syntax errors, partial traces, exact roots, explicit preview, input invalidation, reset and appearance preservation")
+    print("PASS: Calculate-only real solves, both methods, measured milliseconds, field/syntax errors, partial traces, exact roots, untimed previews, input invalidation, reset and appearance preservation")
 
 
 # Check validation and cleanup races.

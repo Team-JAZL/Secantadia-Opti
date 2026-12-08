@@ -39,7 +39,7 @@ class IntegrationApiTests(unittest.TestCase):
     # Verify both methods include complete columns steps and diagnostics.
     def test_both_methods_include_complete_columns_steps_and_diagnostics(self):
         required = {"root", "functionValue", "iterations", "converged", "stoppingReason", "columns", "rows",
-                    "stopCode", "absoluteStep", "residualWarning", "residualQuality", "initialPoints"}
+                    "stopCode", "absoluteStep", "residualWarning", "residualQuality", "initialPoints", "computationTimeMs"}
         for method in EXPECTED_COLUMNS:
             with self.subTest(method=method):
                 response = self.client.post("/api/solve", json=payload(method=method))
@@ -142,6 +142,9 @@ class IntegrationApiTests(unittest.TestCase):
     # Verify corrupt internal snapshots cannot be serialized as results.
     def test_corrupt_internal_snapshots_cannot_be_serialized_as_results(self):
         result = self.client.post("/api/solve", json=payload()).json
+        for duration in (-1, math.nan, math.inf, -math.inf, True, None, "1"):
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                validate_solver_response({**result, "computationTimeMs": duration}, "secant")
         mutations = (
             # Corrupt one response field to verify the finite response contract.
             lambda data: data.update(root=None),
