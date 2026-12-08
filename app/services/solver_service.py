@@ -1,13 +1,15 @@
-"""Public input boundary; numerical orchestration will use the pure method files.
+"""Public input boundary and compile-once Newton orchestration.
 
-No route or solver is connected in this phase. Future routes must call
+No solver HTTP route is connected in this phase. Future routes must call
 parse_solve_request and translate SolverRequestError into a JSON HTTP 400.
 """
 from dataclasses import dataclass
 from math import isfinite
 
-from app.math_engine.contracts import Method
+from app.math_engine.contracts import Method, SolverResult
 from app.math_engine.numerical_guards import EXPRESSION_LENGTH_CEILING
+from app.services.expression_service import prepare_derivative, prepare_expression
+from methods.newton_raphson import solve_newton as newton_recurrence
 
 
 class SolverRequestError(ValueError):
@@ -73,3 +75,23 @@ def parse_solve_request(payload: object) -> SolveRequest:
         tolerance=_number(parameters, "tolerance"),
         x1=_number(parameters, "x1") if method == "secant" else None,
     )
+
+
+def solve_newton(request: SolveRequest) -> SolverResult:
+    """Use the shared expression service and prepare d/dx on the first update.
+
+    The lazy callable preserves exact-root termination even when differentiation
+    would be unsupported or exceed its resource policy. No HTTP/UI is enabled.
+    """
+    if request.method != "newton":
+        raise SolverRequestError("A Newton solve requires method=newton.", field="method")
+    expression = prepare_expression(request.expression)
+    derivative = None
+
+    def evaluate_derivative(x: float) -> float:
+        nonlocal derivative
+        if derivative is None:
+            derivative = prepare_derivative(expression)
+        return derivative(x)
+
+    return newton_recurrence(expression, evaluate_derivative, x0=request.x0, tolerance=request.tolerance)

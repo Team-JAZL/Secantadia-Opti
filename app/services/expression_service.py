@@ -1,12 +1,14 @@
 """Expression preparation and bounded point evaluation, independent of HTTP.
 
-Solvers and future graph/derivative orchestration must share prepare_expression.
+Solvers and future graph orchestration must share prepare_expression.
 Point samples preserve domain failures; they are not a continuity-aware graph
 polyline and must not be joined across asymptotes by a future graph sampler.
 """
 from dataclasses import dataclass
 from typing import Iterable
 
+from app.math_engine.derivative import compile_derivative
+from app.math_engine.derivative_evaluation import CompiledDerivative
 from app.math_engine.errors import ExpressionDomainError, ExpressionErrorCode, ExpressionResourceError
 from app.math_engine.expression_evaluation import finite_real_input
 from app.math_engine.expressions import CompiledExpression, compile_expression
@@ -29,6 +31,11 @@ def prepare_expression(source: str) -> CompiledExpression:
 def evaluate_expression(expression: CompiledExpression, x: float) -> float:
     """Evaluate an already prepared expression without parsing it again."""
     return expression(x)
+
+
+def prepare_derivative(expression: CompiledExpression) -> CompiledDerivative:
+    """Compile d/dx once from the prepared tree, retaining its original domain."""
+    return compile_derivative(expression)
 
 
 def sample_expression(expression: CompiledExpression, xs: Iterable[float]) -> tuple[ExpressionSample, ...]:

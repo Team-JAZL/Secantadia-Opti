@@ -20,6 +20,9 @@ class StopCode(str, Enum):
     INVALID_UPDATE = "invalid_update"
     ZERO_DENOMINATOR = "zero_denominator"
     ZERO_DERIVATIVE = "zero_derivative"
+    DERIVATIVE_DOMAIN_ERROR = "derivative_domain_error"
+    NONDIFFERENTIABLE = "nondifferentiable"
+    UNSUPPORTED_DERIVATIVE = "unsupported_derivative"
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,7 @@
-"""Derivative preparation belongs here; Newton owns its numerical recurrence."""
+"""Derivative preparation protocol; derivative.py supplies its implementation.
+
+Newton owns only the numerical recurrence and receives the prepared callable.
+"""
 from typing import Protocol
 
 from .expressions import CompiledExpression, RealFunction

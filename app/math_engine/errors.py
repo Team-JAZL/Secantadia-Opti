@@ -7,6 +7,8 @@ class ExpressionErrorCode(str, Enum):
     DOMAIN = "expression_domain"
     RESOURCE = "expression_resource"
     UNSUPPORTED_DERIVATIVE = "unsupported_derivative"
+    DERIVATIVE_DOMAIN = "derivative_domain"
+    NONDIFFERENTIABLE = "nondifferentiable"
 
 
 class ExpressionError(ValueError):
@@ -30,3 +32,22 @@ class ExpressionDomainError(ExpressionError):
 class ExpressionResourceError(ExpressionError):
     def __init__(self, reason: str):
         super().__init__(ExpressionErrorCode.RESOURCE, reason)
+
+
+class DerivativeError(ExpressionError):
+    """A symbolic rule or derivative evaluation cannot supply a real value."""
+
+
+class DerivativeDomainError(DerivativeError):
+    def __init__(self, reason: str):
+        super().__init__(ExpressionErrorCode.DERIVATIVE_DOMAIN, reason)
+
+
+class NondifferentiableError(DerivativeError):
+    def __init__(self, reason: str):
+        super().__init__(ExpressionErrorCode.NONDIFFERENTIABLE, reason)
+
+
+class UnsupportedDerivativeError(DerivativeError):
+    def __init__(self, reason: str):
+        super().__init__(ExpressionErrorCode.UNSUPPORTED_DERIVATIVE, reason)

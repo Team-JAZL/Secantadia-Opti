@@ -19,6 +19,8 @@ EXPRESSION_NODE_CEILING = 256
 EXPRESSION_DEPTH_CEILING = 32
 SAMPLING_POINT_CEILING = 1_001
 CYCLE_HISTORY_SIZE = 32
+# Protective absolute floor; this is not a convergence tolerance or UI input.
+NEWTON_DERIVATIVE_ABSOLUTE_FLOOR = 1e-14
 
 
 class NumericalAbort(RuntimeError):
