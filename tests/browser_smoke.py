@@ -173,8 +173,8 @@ def check_workspace(browser):
     assert b.js("document.querySelector('.solver-controls__field--x1 input').value === '4.5'")
     print("PASS: Panel navigation, method-specific fields and retained initial guesses")
 
-    # Empty, non-finite, negative and non-integer fields are rejected locally.
-    for field, value in [("x0", ""), ("x0", "Infinity"), ("tolerance", "0"), ("tolerance", "-1"), ("maxIterations", "2.5")]:
+    # Empty, non-finite and non-positive tolerance fields are rejected locally.
+    for field, value in [("x0", ""), ("x0", "Infinity"), ("x1", "NaN"), ("tolerance", "0"), ("tolerance", "-1"), ("tolerance", "Infinity")]:
         b.js(f"(() => {{ const field = document.querySelector('.solver-controls__field--{field} input'); field.value={json.dumps(value)}; field.dispatchEvent(new Event('input', {{bubbles:true}})); document.querySelector('.solver-controls__calculate').click(); }})()")
         assert b.js(f"document.querySelector('.solver-controls__field--{field} input').getAttribute('aria-invalid') === 'true'"), (field, value)
         b.js("document.querySelector('.solver-controls__reset').click(); document.querySelectorAll('.navigation-rail__item')[0].click(); document.querySelector('.function-editor__examples button').click(); document.querySelectorAll('.navigation-rail__item')[1].click()")
@@ -247,6 +247,69 @@ def check_workspace(browser):
     b.settle()
     assert b.js("document.documentElement.scrollWidth === innerWidth")
     print("PASS: 390px and 320px layouts, usable mobile graph and internal keyboard scrolling")
+
+
+def check_tolerance_only_contract(browser):
+    result = browser.js("""(async () => {
+      const {DEFAULT_METHOD, DEFAULT_PARAMETERS, METHODS, PARAMETER_FIELDS} = await import('/static/features/calculator/method-config.js');
+      const {defaultInputs, createWorkspaceState} = await import('/static/features/workspace/workspace-state.js');
+      const {createSampleCalculation} = await import('/static/features/calculator/sample-calculations.js');
+      const {createSolverControls} = await import('/static/components/solver-controls/solver-controls.js');
+      const {createApi} = await import('/static/js/api.js');
+      const {createWorkspaceController} = await import('/static/features/workspace/workspace-controller.js');
+      const sameKeys=(object,keys)=>JSON.stringify(Object.keys(object).sort())===JSON.stringify([...keys].sort());
+      const defaults=DEFAULT_METHOD==='secant' && JSON.stringify(DEFAULT_PARAMETERS)===JSON.stringify({x0:'2',x1:'3',tolerance:'0.000001'}) && sameKeys(defaultInputs().parameters,['x0','x1','tolerance']);
+      const controls=createSolverControls();
+      const onlyFields=controls.element.querySelectorAll('input').length===3 && sameKeys(PARAMETER_FIELDS,['x0','x1','tolerance']);
+      let fields=true,samples=true,validation=true;
+      for(const method of ['secant','newton']) {
+        const keys=method==='secant'?['x0','x1','tolerance']:['x0','tolerance'];
+        fields &&= JSON.stringify(METHODS[method].fields)===JSON.stringify(keys);
+        controls.update({method,parameters:{...DEFAULT_PARAMETERS,x1:'4.5'}});
+        fields &&= controls.element.querySelectorAll('input:not(:disabled)').length===keys.length;
+        fields &&= controls.element.querySelector('.solver-controls__field--x1 input').value==='4.5';
+        const checked=controls.validate(method,{...DEFAULT_PARAMETERS,unexpected:'1'});
+        validation &&= checked.valid && sameKeys(checked.values,keys);
+        samples &&= sameKeys(createSampleCalculation(method).parameters,keys);
+      }
+      controls.destroy();
+      const fixture={root:2,functionValue:0,iterations:0,converged:true,stoppingReason:'test',columns:[],rows:[]};
+      const originalFetch=globalThis.fetch,requests=[];
+      let payloads=true,rejected=true;
+      globalThis.fetch=async(url,options)=>{requests.push(JSON.parse(options.body));return {ok:true,json:async()=>fixture}};
+      try {
+        const api=createApi({solverUrl:'/test-only/solve'});
+        for(const method of ['secant','newton']) {
+          const parameters={x0:2,tolerance:1e-6,...(method==='secant'?{x1:3}:{})};
+          const payload={expression:'x^2-2',method,parameters};
+          await api.solve(payload);
+          const sent=requests.at(-1);
+          payloads &&= sameKeys(sent,['expression','method','parameters']) && sent.expression===payload.expression && sent.method===method && sameKeys(sent.parameters,Object.keys(parameters)) && Object.entries(parameters).every(([key,value])=>sent.parameters[key]===value);
+          for(const key of ['maxIterations','max_iterations','budget','_test_update_ceiling']) for(const nested of [false,true]) {
+            const invalid=structuredClone(payload);
+            (nested?invalid.parameters:invalid)[key]=1;
+            const count=requests.length;
+            try { await api.solve(invalid); rejected=false; }
+            catch(error) { rejected &&= error.message.includes('client iteration limits') && requests.length===count; }
+          }
+        }
+      } finally { globalThis.fetch=originalFetch; }
+      const state=createWorkspaceState(),noop=()=>{};
+      const component={update:noop,setActive:noop,setValue:noop,setError:noop,setErrors:noop,setConnected:noop,setData:noop,setViewport:noop,reveal:noop};
+      const controller=createWorkspaceController({state,api:{capabilities:{solver:false,sampling:false}}});
+      controller.connect({header:component,navigation:component,editor:component,solver:component,graph:component,summary:component,table:component,setLayout:noop});
+      controller.actions.parameterChange('budget','1');
+      const ignoresUnknown=sameKeys(state.get().parameters,['x0','x1','tolerance']);
+      controller.actions.parameterChange('x1','4.5');
+      controller.actions.methodChange('newton');controller.actions.loadSample();
+      const samplePreservesHidden=state.get().parameters.x1==='4.5' && sameKeys(state.get().parameters,['x0','x1','tolerance']);
+      controller.actions.reset();
+      const reset=JSON.stringify(state.get().parameters)===JSON.stringify(DEFAULT_PARAMETERS);
+      controller.destroy();state.destroy();
+      return {defaults,onlyFields,fields,samples,validation,payloads,rejected,ignoresUnknown,samplePreservesHidden,reset};
+    })()""")
+    assert all(result.values()), result
+    print("PASS: Tolerance-only controls, defaults, sample/reset state, hidden guess preservation and HTTP payload rejection")
 
 
 def check_sample_calculations(browser):
@@ -358,7 +421,7 @@ def check_components(browser):
       const noop=()=>{};
       const component = {update:noop,setActive:noop,setValue:noop,setError:noop,setErrors:noop,setConnected:noop,setData:noop,setViewport:noop};
       const controller = createWorkspaceController({state,api});
-      controller.connect({header:component,navigation:component,editor:component,solver:{...component,validate:()=>({valid:true,errors:{},values:{x0:2,x1:3,tolerance:1e-6,maxIterations:50}})},graph:component,summary:component,table:component,setLayout:noop});
+      controller.connect({header:component,navigation:component,editor:component,solver:{...component,validate:()=>({valid:true,errors:{},values:{x0:2,x1:3,tolerance:1e-6}})},graph:component,summary:component,table:component,setLayout:noop});
       controller.actions.expressionChange('x^2-2');
       const pending = controller.actions.calculate();
       controller.actions.expressionChange('x^3-2');
@@ -375,6 +438,7 @@ def check_components(browser):
 if __name__ == "__main__":
     check_static_assets()
     with Browser() as browser:
+        check_tolerance_only_contract(browser)
         check_workspace(browser)
         check_components(browser)
         check_sample_calculations(browser)

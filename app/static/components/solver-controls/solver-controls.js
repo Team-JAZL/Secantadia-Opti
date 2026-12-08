@@ -76,7 +76,6 @@ export function createSolverControls({ onMethodChange, onParameterChange, onCalc
         const number = Number(raw);
         if (!raw || !Number.isFinite(number)) errors[key] = "Enter a finite number.";
         else if (key === "tolerance" && number <= 0) errors[key] = "Tolerance must be greater than zero.";
-        else if (key === "maxIterations" && (!Number.isSafeInteger(number) || number <= 0)) errors[key] = "Enter a positive whole number.";
         else values[key] = number;
       }
       return { errors, values, valid: Object.keys(errors).length === 0 };

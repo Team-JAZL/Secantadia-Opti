@@ -34,7 +34,7 @@
     gap: var(--space-fields) 12px;
 }
 
-.solver-controls__field--tolerance, .solver-controls__field--maxIterations { 
+.solver-controls__field--tolerance {
     grid-column: 1 / -1; 
 }
 

@@ -1,3 +1,5 @@
+import { createSolveRequest } from "../features/calculator/solve-request.js";
+
 export class BackendUnavailableError extends Error {
   constructor(message) { super(message); this.name = "BackendUnavailableError"; }
 }
@@ -17,7 +19,7 @@ export function createApi({ solverUrl = null, samplingUrl = null } = {}) {
     capabilities: Object.freeze({ solver: Boolean(solverUrl), sampling: Boolean(samplingUrl) }),
     async solve(payload, { signal } = {}) {
       if (!solverUrl) throw new BackendUnavailableError("Solver backend not connected");
-      const data = await post(solverUrl, payload, signal);
+      const data = await post(solverUrl, createSolveRequest(payload), signal);
       if (!data || !Number.isFinite(data.root) || !Number.isFinite(data.functionValue) || !Number.isSafeInteger(data.iterations) || data.iterations < 0 || typeof data.converged !== "boolean" || typeof data.stoppingReason !== "string" || !Array.isArray(data.columns) || !Array.isArray(data.rows) || !data.columns.every(column => column && typeof column.key === "string" && typeof column.label === "string") || !data.rows.every(row => row && typeof row === "object" && !Array.isArray(row))) {
         throw new Error("The solver response does not match the expected result format.");
       }

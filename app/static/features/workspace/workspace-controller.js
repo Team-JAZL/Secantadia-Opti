@@ -1,7 +1,7 @@
 import { BackendUnavailableError } from "../../js/api.js";
 import { defaultInputs } from "./workspace-state.js";
 import { createSampleCalculation } from "../calculator/sample-calculations.js";
-import { METHODS } from "../calculator/method-config.js";
+import { METHODS, PARAMETER_FIELDS } from "../calculator/method-config.js";
 
 export function createWorkspaceController({ state, api, appearance }) {
   let components;
@@ -111,7 +111,9 @@ export function createWorkspaceController({ state, api, appearance }) {
     closeKeyboard() { state.update({ keyboardVisible: false }); },
     expressionChange(expression) { invalidate({ expression }); },
     methodChange(method) { invalidate({ method }); },
-    parameterChange(key, value) { invalidate({ parameters: { ...state.get().parameters, [key]: value } }); },
+    parameterChange(key, value) {
+      if (Object.hasOwn(PARAMETER_FIELDS, key)) invalidate({ parameters: { ...state.get().parameters, [key]: value } });
+    },
     viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
     resizePanel(width) { state.update(state.get().activePanel === "iterations" ? { iterationPanelWidth: width } : { panelWidth: width }); },
     calculate,

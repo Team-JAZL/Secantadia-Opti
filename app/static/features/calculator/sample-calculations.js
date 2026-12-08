@@ -32,7 +32,7 @@ export function createSampleCalculation(method) {
   if (!sample) throw new Error("No sample is available for this method.");
   return {
     expression: "x^3 - 2*x - 5",
-    parameters: { x0: "2", ...(method === "secant" ? { x1: "3" } : {}), tolerance: "0.000001", maxIterations: "50" },
+    parameters: { x0: "2", ...(method === "secant" ? { x1: "3" } : {}), tolerance: "0.000001" },
     result: {
       root: sample.root,
       functionValue: sample.functionValue,

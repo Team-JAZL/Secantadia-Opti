@@ -20,8 +20,8 @@ The application lives directly in the project root:
 ```text
 Secantadia-Opti/
 ├── app/              # Flask application, templates and static assets
-├── methods/          # Numerical method scaffolding
-├── tests/            # Browser smoke and appearance checks
+├── methods/          # Pure numerical recurrence interfaces (implementation pending)
+├── tests/            # Foundation/schema regression, browser and appearance checks
 ├── README.md
 └── requirements.txt
 ```
@@ -39,6 +39,15 @@ The math keyboard always edits the function expression, including when opened fr
 | Module | Responsibility |
 | --- | --- |
 | `app/__init__.py` | Existing Flask factory and home route |
+| `app/math_engine/expressions.py` | Shared parser, compiled expression and real-function protocols |
+| `app/math_engine/differentiation.py` | Derivative preparation protocol |
+| `app/math_engine/contracts.py` | Pure solver interfaces, typed unrounded traces, results and stop codes |
+| `app/math_engine/errors.py` | Structured expression, syntax, domain and workload errors |
+| `app/math_engine/numerical_guards.py` | Internal workload policy, strict step checks and residual diagnostics |
+| `app/services/solver_service.py` | Method-specific request allowlist and structured validation errors |
+| `app/services/expression_service.py` | Reserved for parsing, differentiation and sampling orchestration |
+| `app/routes/` | Reserved for HTTP translation and error responses |
+| `methods/secant.py`, `methods/newton_raphson.py` | Reserved for pure numerical recurrences |
 | `templates/index.html` | Metadata, Flask static URLs, application mount and module entry |
 | `static/js/main.js` | Mount and page lifecycle cleanup |
 | `static/js/api.js` | Optional solver/sampling HTTP adapters, response checks and explicit unavailable errors |
@@ -51,6 +60,7 @@ The math keyboard always edits the function expression, including when opened fr
 | `features/workspace/workspace-controller.js` | Connect callbacks, validate calculation requests, render state, cancel requests and guard against stale responses |
 | `features/workspace/workspace-state.js` | Instance-local state: active panel, input values, method, parameters, graph bounds, keyboard, calculation status/results |
 | `features/calculator/method-config.js` | Method metadata, visible fields and defaults, reusing the prepared configuration file |
+| `features/calculator/solve-request.js` | Validate and copy only supported public solver parameters before HTTP requests |
 | `components/app-header/` | Branding and persistent panel/keyboard controls |
 | `components/navigation-rail/` | Panel destinations and active state |
 | `components/function-editor/` | Raw expression text, selection, insertion, examples and inline errors |
@@ -61,11 +71,11 @@ The math keyboard always edits the function expression, including when opened fr
 | `components/iteration-table/` | Method-independent column/row rendering and empty state |
 | `components/appearance-settings/` | Reusable native modal for presets, panel position, density and appearance reset |
 
-Each component owns its CSS and instance-local DOM references. Components do not import siblings. Factories return an `element` and `destroy()`; the workspace's returned cleanup function releases listeners, observers, animation frames, timers and requests. The unused prepared scaffolding remains available for future backend/features work.
+Each component owns its CSS and instance-local DOM references. Components do not import siblings. Factories return an `element` and `destroy()`; the workspace's returned cleanup function releases listeners, observers, animation frames, timers and requests.
 
 ## Sample calculation preview
 
-In **Solver**, choose Secant or Newton–Raphson and click **Load sample calculation**. This replaces the expression and relevant parameters with a recorded example for `x^3 - 2*x - 5`, using `x0 = 2`, `x1 = 3` for Secant, tolerance `0.000001` and a limit of 50 iterations. The result summary is brought into view; select **Iterations** in the navigation rail to inspect its table.
+In **Solver**, choose Secant or Newton–Raphson and click **Load sample calculation**. This replaces the expression and relevant parameters with a recorded example for `x^3 - 2*x - 5`, using `x0 = 2`, `x1 = 3` for Secant and tolerance `0.000001`. The result summary is brought into view; select **Iterations** in the navigation rail to inspect its table.
 
 Both displays label the output **Sample data**. The Secant example has six iterations and Newton–Raphson has four, approaching `2.094551481542327`. Fixtures live in `app/static/features/calculator/sample-calculations.js`; table values are rounded for readability. Loading them performs no expression evaluation or solver request. Calculate continues to use the real API adapter and reports the disconnected backend. Editing inputs invalidates the preview; Reset clears it. Samples are optional and are not saved between reloads.
 
@@ -142,7 +152,13 @@ Load its stylesheet (or `css/main.css`) and the shared tokens/appearance/base st
 
 **Connected:** Flask serves the page and all static assets.
 
-**Pending:** Mathematical expression parsing/validation, function sampling, Secant and Newton–Raphson calculations. The prepared route, service and method files are empty; no solver or expression endpoint is registered. No numerical algorithms or expression evaluator are implemented. Normal Calculate does not fabricate results; the optional, explicitly labeled sample preview uses recorded fixtures. Calculate validates required finite numeric fields, a positive tolerance and a positive integer iteration limit, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. Algorithm-specific and expression validation belong in the backend, using a restricted mathematical parser rather than `eval`.
+**Prepared:** The `app/math_engine/` package defines Flask-independent parser/evaluator, differentiation and solver protocols, structured expression/domain errors, typed unrounded method traces, a shared result contract and bounded safeguards. The result holds the last finite approximation and signed function value (both nullable), completed update count, convergence flag, machine-readable stop code, reason, trace, nullable terminal absolute step and a residual-quality diagnostic. Trace keys match the existing method tables exactly.
+
+Tolerance is the only user-configurable stopping criterion. Secant shows `x0`, `x1` and tolerance; Newton shows `x0` and tolerance. Defaults remain Secant, `x0 = 2`, `x1 = 3`, tolerance `0.000001`. Hidden `x1` survives method changes and Newton sample loading. Both client request validation and `parse_solve_request()` accept only the method's guesses and a positive finite tolerance, alongside expression/method metadata. Unknown or legacy workload fields are rejected, including fields supplied outside `parameters`. Future routes must translate `SolverRequestError` into a JSON HTTP 400; no solver route is registered in this phase.
+
+`numerical_guards.py` centralizes the internal emergency ceiling of 10,000 completed updates, the function-evaluation budget, bounded cycle history and expression/sampling size caps. These are protective aborts, never user settings or normal convergence criteria. `SolveGuard` supports a smaller private ceiling for isolated tests only; request validation cannot inject it. Future parsers/differentiators/samplers must enforce the declared size caps, and method loops must charge work before updates/evaluations. Strict absolute step `error < tolerance` and exact evaluated zero are the only successful stop codes; stagnation, cycles, domain failures, invalid updates and resource exhaustion cannot claim convergence. A small residual is diagnostic only.
+
+**Pending:** Restricted mathematical parser/evaluator, differentiation implementation, function sampling, and numerical recurrences in `methods/secant.py` and `methods/newton_raphson.py`. Services will orchestrate these pure modules; routes will translate HTTP requests and results. No solver or expression endpoint is registered, and this foundation does not calculate expressions or roots. Normal Calculate validates required finite guesses and positive tolerance, then explicitly displays **Solver backend not connected**. The graph displays **Expression plotting is not connected yet**. The optional sample preview continues to use labeled recorded fixtures.
 
 Once actual routes exist, configure the adapter at the mount point in `static/js/main.js`:
 
@@ -155,12 +171,20 @@ const unmount = mountWorkspace(document.querySelector("#app"), {
 
 These URLs are examples, not existing routes. Configure either capability independently. The adapter POSTs JSON and accepts `{ "error": "message" }` on non-2xx responses. Its expected contracts are:
 
-- Solver request: `{ expression, method: "secant" | "newton", parameters: { x0, x1?, tolerance, maxIterations } }`, with numeric parameter values. Response: `{ root, functionValue, iterations, converged, stoppingReason, columns: [{ key, label }], rows: [{ ...columnValues }] }`.
+- Solver request: `{ expression, method: "secant" | "newton", parameters: { x0, x1?, tolerance } }`, with numeric parameter values; `x1` is required for Secant and excluded for Newton. Response: `{ root, functionValue, iterations, converged, stoppingReason, columns: [{ key, label }], rows: [{ ...columnValues }] }`. A future response translator must map the richer internal result and handle nullable failure values before enabling the adapter; the existing adapter currently expects finite result values.
 - Sampling request: `{ expression, viewport: { xMin, xMax, yMin, yMax } }`. Response: `{ series: [{ points: [{ x, y }, null, ...], color? }], markers?: [{ x, y, label?, color? }] }`. Insert `null` between continuous segments at discontinuities. Do not return points connected across an asymptote.
 
 `graph.setSeries(series)` and `graph.setMarkers(markers)` accept the same arrays directly. `getViewport()`/`setViewport(bounds)` expose graph bounds, and `setStatus(message)` manages its connection/error message. Sampling is debounced after expression/view changes; solving happens only on Calculate. Both request paths abort superseded work and reject late responses. Connect and test the real parser/algorithms separately; the browser suite uses isolated fixtures only to test display and request lifecycle behavior.
 
 ## Checks
+
+Run the foundation and exact table-schema regressions without a server:
+
+```powershell
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+These check public request allowlists (including legacy/hidden budgets), invalid numeric inputs, exact trace/table keys and labels, strict tolerance boundaries, residual diagnostics, exact zero, failed updates, stagnation, cycles, emergency exhaustion and bounded bookkeeping. No additional test dependency is needed.
 
 With Flask running, install the requirements and run:
 
@@ -172,6 +196,6 @@ python tests/appearance_browser.py
 
 The smoke suite uses an installed Chrome/Edge/Chromium through its debugging protocol. Set `BROWSER_BINARY` to the executable if auto-detection fails and `SECANTADIA_TEST_URL` for a different local server URL. In restricted test environments that cannot start Chromium's sandbox, `SECANTADIA_BROWSER_NO_SANDBOX=1` is an explicit test-only opt-in; the browser uses a temporary profile and loads the local app.
 
-Checks cover the served assets/imports, real module startup, panel persistence, method switching, selected-text insertion with pointer clicks, caret/backspace, numeric and empty-expression validation, explicit unavailable results, reset, pan/zoom/reset, resizing, narrow layouts, standalone editor reparenting, discontinuity gaps, cleanup, stale response protection and browser errors. Desktop/mobile screenshots are saved under ignored `.artifacts/`. Test fixtures do not add a backend or alter production capabilities.
+Checks cover tolerance-only fields/defaults, sample/reset state, rejected client workload settings before fetch, served assets/imports, real module startup, panel persistence, method switching, selected-text insertion with pointer clicks, caret/backspace, numeric and empty-expression validation, explicit unavailable results, reset, pan/zoom/reset, resizing, narrow layouts, standalone editor reparenting, discontinuity gaps, cleanup, stale response protection and browser errors. Desktop/mobile screenshots are saved under ignored `.artifacts/`. Test fixtures do not add a backend or alter production capabilities.
 
 The appearance suite checks all eight presets and all 32 preset/position/density combinations, state/selection/component preservation, canvas series/marker recoloring, absence of solver/sampling reruns, modal focus/Escape, actual cross-tab storage events, reloads, system defaults, corrupt/denied storage, reset isolation, and 390px/320px layouts. Semantic text/background pairs (including accents, statuses and button labels) meet 4.5:1, with a lowest measured ratio of approximately 5.26:1; control borders/focus indicators are checked at 3:1. Graph axes, default curves and root markers are also checked at 3:1 against the graph background. Both suites run in headless Chromium/Edge; screen-reader announcements and other browser engines have not been manually verified.
