@@ -49,16 +49,16 @@ def check_preferences_service(browser):
       events.dispatchEvent(new StorageEvent('storage',{key:'unrelated',newValue:null}));
       const ignored = service.getPreferences().element==='air';
       unsubscribe(); service.resetPreferences();
-      const reset = removed===1 && changes===2 && service.getPreferences().element==='fire' && service.getPreferences().mode==='dark';
+      const reset = removed===1 && changes===2 && service.getPreferences().element==='air' && service.getPreferences().mode==='dark';
       service.destroy();
       events.dispatchEvent(new StorageEvent('storage',{key:APPEARANCE_STORAGE_KEY,newValue:JSON.stringify(external)}));
-      const cleanup = service.getPreferences().element==='fire';
+      const cleanup = service.getPreferences().element==='air';
       const denied = createAppearanceService({storage:{getItem(){throw Error()},setItem(){throw Error()},removeItem(){throw Error()}},root:null,eventTarget:null,matchMedia:()=>({matches:false})});
       denied.updatePreferences({element:'earth',mode:'dark'});
       const inMemory = denied.getPreferences().element==='earth'; denied.resetPreferences(); denied.destroy();
       const unknownVersion = createAppearanceService({storage:{getItem:()=>JSON.stringify({version:42,element:'water',mode:'light'})},root:null,eventTarget:null,matchMedia:()=>({matches:true})});
-      const version = unknownVersion.getPreferences().element==='fire' && unknownVersion.getPreferences().mode==='dark'; unknownVersion.destroy();
-      return {defaults:defaults.mode==='dark' && defaults.element==='fire',valid,immutable,synced,ignored,reset,cleanup,inMemory,version};
+      const version = unknownVersion.getPreferences().element==='air' && unknownVersion.getPreferences().mode==='dark'; unknownVersion.destroy();
+      return {defaults:defaults.mode==='dark' && defaults.element==='air',valid,immutable,synced,ignored,reset,cleanup,inMemory,version};
     })()""")
     assert all(result.values()), result
     print("PASS: Preference validation, immutable snapshots, corrupt/versioned data, denied storage, reset, unsubscribe and cleanup")
@@ -70,13 +70,14 @@ def check_presets_and_contrast(browser):
     b.viewport(1100, 850)
     b.settle()
     b.js("document.querySelector('.app-header__appearance').click()")
-    assert b.js("document.querySelector('.appearance-settings').open && document.activeElement.matches('.appearance-settings__preset[aria-pressed=true]')")
-    assert b.js("document.querySelectorAll('.appearance-settings__preset').length===8")
+    assert b.js("document.querySelector('.appearance-settings').open && document.activeElement.matches('.brilyante[aria-pressed=true]')")
+    assert b.js("document.querySelectorAll('.brilyante[data-stone]').length===4")
     reports = []
     for mode in ["light", "dark"]:
-        for element in ["fire", "water", "air", "earth"]:
-            b.js(f"document.querySelector('[data-preset={element}-{mode}]').click()")
+        for element in ["air", "water", "earth", "fire"]:
+            b.js(f"document.querySelector('.brilyante[data-stone={element}]').click(); document.querySelector('[data-preference=mode][data-value={mode}]').click()")
             b.settle()
+            assert b.js("document.querySelector('.appearance-settings').open"), (element, mode)
             result = b.js("""(() => {
               const style=getComputedStyle(document.documentElement);
               const token=name=>style.getPropertyValue('--color-'+name).trim();
@@ -95,22 +96,23 @@ def check_presets_and_contrast(browser):
               if(button<4.5) failures.push({foreground:'on-accent',ratio:button});
               for(const foreground of ['axis','function-curve','root-marker','initial-marker','second-initial-marker','approximate-root-marker','last-estimate-marker']) if(contrast(token(foreground),token('background'))<3) failures.push({foreground});
               for(const foreground of ['border','focus-ring']) for(const background of ['surface','surface-raised']) if(contrast(token(foreground),token(background))<3) failures.push({foreground,background});
-              return {failures,minimumText,background:token('background'),scheme:style.colorScheme,element:document.documentElement.dataset.element,mode:document.documentElement.dataset.mode,selected:document.querySelectorAll('.appearance-settings__preset[aria-pressed=true]').length};
+              return {failures,minimumText,background:token('background'),scheme:style.colorScheme,element:document.documentElement.dataset.element,mode:document.documentElement.dataset.mode,selected:document.querySelectorAll('.brilyante[aria-pressed=true]').length};
             })()""")
             assert not result["failures"], (element, mode, result)
             assert result["background"] == ("#ffffff" if mode == "light" else "#000000"), result
             assert result["selected"] == 1 and result["element"] == element and result["mode"] == mode, result
             assert result["scheme"] == mode, result
             reports.append({"preset": f"{element}-{mode}", "minimum_text_contrast": round(result["minimumText"], 2)})
+    assert b.js("document.querySelector('.appearance-settings').open"), b.js("({open:document.querySelector('.appearance-settings').open,active:document.activeElement.outerHTML})")
     b.screenshot("appearance-settings-dark.png")
-    b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9})
+    b.call("Input.dispatchKeyEvent", {"type": "rawKeyDown", "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
     b.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9})
-    assert b.js("document.querySelector('.appearance-settings').contains(document.activeElement)")
+    assert b.js("document.querySelector('.appearance-settings').contains(document.activeElement)"), b.js("({open:document.querySelector('.appearance-settings').open,active:document.activeElement.outerHTML})")
     b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
     b.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
     b.settle()
     assert b.js("!document.querySelector('.appearance-settings').open && document.activeElement.matches('.app-header__appearance') && document.activeElement.getAttribute('aria-expanded')==='false'"), b.js("({open:document.querySelector('.appearance-settings').open,active:document.activeElement.outerHTML,expanded:document.querySelector('.app-header__appearance').getAttribute('aria-expanded')})")
-    print("PASS: Eight presets, palette selection, light/black backgrounds, native color-scheme and modal keyboard focus")
+    print("PASS: Four Brilyantes and independent Light/Dark modes, palette selection, native color-scheme and modal keyboard focus")
     print("Text contrast:", json.dumps(reports))
 
 
@@ -125,21 +127,24 @@ def check_layout_and_preservation(browser):
       const fixture={root:1.5,functionValue:0,iterations:2,converged:true,stoppingReason:'Fixture tolerance reached',columns:[{key:'n',label:'Iteration'},{key:'x',label:'Estimate'}],rows:[{n:1,x:2},{n:2,x:1.5}]};
       const api={capabilities:{solver:true,sampling:true},solve:async()=>{solverCalls++;return fixture},sample:async()=>{sampleCalls++;return {series:[{points:[{x:-1,y:1},null,{x:1,y:1}]}],markers:[{x:1.5,y:0,label:'root'}]}}};
       const cleanup=mountWorkspace(host,{api,appearance});
-      const editor=host.querySelector('textarea'),canvas=host.querySelector('canvas'),summary=host.querySelector('.result-summary'),select=host.querySelector('select');
-      editor.value='x^2-2';editor.dispatchEvent(new Event('input',{bubbles:true}));editor.focus();editor.setSelectionRange(1,3);editor.dispatchEvent(new Event('select'));
+      const editor=host.querySelector('.function-editor__input'),canvas=host.querySelector('canvas'),summary=host.querySelector('.result-summary'),select=host.querySelector('select');
+      editor.setValue('x^2-2');editor.focus();editor.selection={ranges:[[1,3]],direction:'forward'};
       await new Promise(resolve=>setTimeout(resolve,380));
       host.querySelectorAll('.navigation-rail__item')[1].click();host.querySelector('.solver-controls__calculate').click();
       await new Promise(resolve=>setTimeout(resolve,20));
+      await new Promise(resolve=>setTimeout(resolve,500));
       const baselineCalls=sampleCalls;
+      const {decodeLatex}=await import('/static/components/function-editor/expression-codec.js');
       const failures=[];const views=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      for(const mode of ['light','dark']) for(const element of ['fire','water','air','earth']) for(const panelPosition of ['left','right']) for(const density of ['comfortable','compact']) {
+      for(const mode of ['light','dark']) for(const element of ['air','water','earth','fire']) for(const panelPosition of ['left','right']) for(const density of ['comfortable','compact']) {
         appearance.updatePreferences({element,mode,panelPosition,density});await views();
         const workspace=host.querySelector('.workspace'),panel=host.querySelector('.workspace__panel').getBoundingClientRect(),nav=host.querySelector('.workspace__navigation').getBoundingClientRect(),graph=canvas.getBoundingClientRect();
-        const adjacent=panelPosition==='left'?Math.abs(nav.right-panel.left)<1:Math.abs(panel.right-nav.left)<1;
+        const navInside=nav.left>=panel.left&&nav.right<=panel.right&&host.querySelector('.workspace__panel').contains(host.querySelector('.workspace__navigation'));
         const correctSide=panelPosition==='left'?panel.right<=graph.left+1:graph.right<=panel.left+1;
-        if(!adjacent||!correctSide||workspace.dataset.density!==density)failures.push({element,mode,panelPosition,density});
-        if(host.querySelector('textarea')!==editor||host.querySelector('canvas')!==canvas||host.querySelector('.result-summary')!==summary||host.querySelector('select')!==select)failures.push('Rebuilt a component');
-        if(editor.value!=='x^2-2'||editor.selectionStart!==1||editor.selectionEnd!==3||summary.dataset.status!=='success'||!summary.textContent.includes('1.5')||host.querySelectorAll('.iteration-table tbody tr').length!==2||host.querySelector('[data-panel=solver]').hidden)failures.push('Lost calculator state');
+        if(!navInside||!correctSide||workspace.dataset.density!==density)failures.push({element,mode,panelPosition,density});
+        if(host.querySelector('.function-editor__input')!==editor||host.querySelector('canvas')!==canvas||host.querySelector('.result-summary')!==summary||host.querySelector('select')!==select)failures.push('Rebuilt a component');
+        const selection=editor.selection.ranges[0]||[];
+        if(decodeLatex(editor.getValue('latex')).expression!=='x^(2)-2'||selection[0]!==1||selection[1]!==3||summary.dataset.status!=='success'||!summary.textContent.includes('1.5')||host.querySelectorAll('.iteration-table tbody tr').length!==2||host.querySelector('[data-panel=solver]').hidden)failures.push('Lost calculator state');
       }
       await new Promise(resolve=>setTimeout(resolve,300));
       const noRequests=solverCalls===1&&sampleCalls===baselineCalls;
@@ -150,7 +155,7 @@ def check_layout_and_preservation(browser):
       return {failures,noRequests,solverCalls,sampleCalls,baselineCalls,densityResizes,removed:!canvas.isConnected};
     })()""")
     assert not result["failures"] and result["noRequests"] and result["densityResizes"] and result["removed"], result
-    print("PASS: All 32 preset/position/density combinations preserve component instances, inputs, selection, active panel and results; no solver/sampling reruns")
+    print("PASS: All 32 theme/position/density combinations preserve MathLive, selection, active panel and results; no solver/sampling reruns")
 
 
 # Check canvas redraw.
@@ -188,8 +193,8 @@ def check_persistence_and_tabs(browser):
     b.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]})
     b.js("localStorage.setItem('secantadia.appearance.v1','{broken'); localStorage.setItem('secantadia.test.unrelated','keep')")
     reload_workspace(b)
-    assert b.js("document.documentElement.dataset.element==='fire' && document.documentElement.dataset.mode==='dark'")
-    b.js("document.querySelector('.app-header__appearance').click(); document.querySelector('[data-preset=water-light]').click(); document.querySelector('[data-preference=panelPosition][data-value=right]').click(); document.querySelector('[data-preference=density][data-value=compact]').click()")
+    assert b.js("document.documentElement.dataset.element==='air' && document.documentElement.dataset.mode==='dark'")
+    b.js("document.querySelector('.app-header__appearance').click(); document.querySelector('.brilyante[data-stone=water]').click(); document.querySelector('[data-preference=mode][data-value=light]').click(); document.querySelector('[data-preference=panelPosition][data-value=right]').click(); document.querySelector('[data-preference=density][data-value=compact]').click()")
     reload_workspace(b)
     assert b.js("document.documentElement.dataset.element==='water' && document.documentElement.dataset.mode==='light' && document.querySelector('.workspace').dataset.panelPosition==='right' && document.querySelector('.workspace').dataset.density==='compact'")
 
@@ -203,13 +208,13 @@ def check_persistence_and_tabs(browser):
             peer.socket, peer.counter, peer.errors = socket, 0, []
             peer.call("Runtime.enable")
             wait_for_workspace(peer)
-            peer.js("document.querySelector('.app-header__appearance').click(); document.querySelector('[data-preset=earth-dark]').click(); document.querySelector('[data-preference=panelPosition][data-value=left]').click()")
+            peer.js("document.querySelector('.app-header__appearance').click(); document.querySelector('.brilyante[data-stone=earth]').click(); document.querySelector('[data-preference=mode][data-value=dark]').click(); document.querySelector('[data-preference=panelPosition][data-value=left]').click()")
             b.settle()
             b.wait_for("document.documentElement.dataset.element==='earth' && document.documentElement.dataset.mode==='dark' && document.querySelector('.workspace').dataset.panelPosition==='left'")
             b.js("document.querySelector('.app-header__appearance').click(); document.querySelector('.appearance-settings__reset').click()")
             assert b.js("localStorage.getItem('secantadia.appearance.v1')===null && localStorage.getItem('secantadia.test.unrelated')==='keep'")
             peer.settle()
-            peer.wait_for("document.documentElement.dataset.element==='fire' && document.querySelector('.workspace').dataset.density==='comfortable'")
+            peer.wait_for("document.documentElement.dataset.element==='air' && document.querySelector('.workspace').dataset.density==='comfortable'")
             assert not peer.errors, peer.errors
     finally:
         b.call("Target.closeTarget", {"targetId": target})
@@ -227,7 +232,7 @@ def check_mobile(browser):
         b.settle()
         assert b.js("document.documentElement.scrollWidth===innerWidth")
         assert b.js("document.querySelector('.appearance-settings').getBoundingClientRect().width<=innerWidth && document.querySelector('.appearance-settings').getBoundingClientRect().height<=innerHeight")
-        assert b.js("document.querySelector('.appearance-settings').scrollHeight>document.querySelector('.appearance-settings').clientHeight")
+        assert b.js("getComputedStyle(document.querySelector('.appearance-settings')).overflowY==='auto'")
         b.js("document.querySelector('.appearance-settings__close').click()")
         b.settle()
         assert b.js("document.querySelector('.workspace').dataset.panelPosition==='right' && document.querySelector('canvas').getBoundingClientRect().width>250")
@@ -237,7 +242,7 @@ def check_mobile(browser):
         height_before = b.js("document.querySelector('canvas').getBoundingClientRect().height")
         b.js("document.querySelector('.app-header__keyboard').click()")
         b.settle()
-        assert b.js("document.querySelector('canvas').getBoundingClientRect().height") > height_before + 150
+        assert b.js("document.querySelector('canvas').getBoundingClientRect().height") < height_before - 150
         b.js("document.querySelector('.app-header__keyboard').click(); document.querySelector('.app-header__menu').click()")
         b.settle()
         b.js("document.querySelector('.app-header__appearance').click()")
@@ -245,9 +250,9 @@ def check_mobile(browser):
     b.js("document.querySelector('.appearance-settings__close').click()")
     b.viewport(1100, 850)
     b.settle()
-    assert b.js("document.querySelector('canvas').getBoundingClientRect().right<=document.querySelector('.workspace__panel').getBoundingClientRect().left+1")
+    assert b.js("document.querySelector('canvas').getBoundingClientRect().right<=document.querySelector('.workspace__panel').getBoundingClientRect().left+1"), b.js("({position:document.querySelector('.workspace').dataset.panelPosition,collapsed:document.querySelector('.workspace').classList.contains('workspace--panel-collapsed'),canvas:document.querySelector('canvas').getBoundingClientRect().toJSON(),panel:document.querySelector('.workspace__panel').getBoundingClientRect().toJSON()})")
     b.screenshot("appearance-workspace-dark-right.png")
-    print("PASS: Mobile dialog scrolling, 390px/320px containment, usable graph and saved desktop panel position")
+    print("PASS: Mobile dialog containment, 390px/320px layout, keyboard space and saved desktop panel position")
 
 
 if __name__ == "__main__":

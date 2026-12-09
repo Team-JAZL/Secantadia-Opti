@@ -9,8 +9,8 @@ export function defaultInputs() {
 // Create isolated state with subscriptions and immutable snapshot replacement.
 export function createWorkspaceState() {
   let state = {
-    activePanel: "function", panelCollapsed: false, panelWidth: 320, iterationPanelWidth: 320,
-    keyboardVisible: true, viewport: null, viewportChangeSource: "resize", ...defaultInputs(),
+    activePanel: "function", panelCollapsed: false, panelWidth: 386, iterationPanelWidth: 525,
+    keyboardVisible: false, viewport: null, viewportChangeSource: "resize", ...defaultInputs(),
   };
   const listeners = new Set();
   return {

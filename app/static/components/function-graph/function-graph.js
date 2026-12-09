@@ -10,7 +10,7 @@ const MIN_SCALE = 1e-6;
 const MAX_SCALE = 800;
 
 // Create function graph.
-export function createFunctionGraph({ onViewportChange, onIterationToggle, onIterationSelect } = {}) {
+export function createFunctionGraph({ onViewportChange, onIterationToggle, onIterationSelect, onRetry } = {}) {
   const events = new AbortController();
   const element = document.createElement("section");
   element.className = "function-graph";
@@ -35,11 +35,20 @@ export function createFunctionGraph({ onViewportChange, onIterationToggle, onIte
       <button type="button" data-action="in" aria-label="Zoom in" title="Zoom in (+)">${icon("plus")}</button>
       <button type="button" data-action="out" aria-label="Zoom out" title="Zoom out (−)">${icon("minus")}</button>
     </div>
-    <p class="function-graph__status" role="status"><span></span>Expression plotting is not connected yet</p>
+    <div class="function-graph__message">
+      <p class="function-graph__status" role="status">Expression plotting is not connected yet</p>
+      <button class="function-graph__retry" type="button" hidden>Retry plot</button>
+    </div>
     <span class="function-graph__hint" aria-hidden="true">Drag to pan · Scroll to zoom</span>`;
   const canvas = element.querySelector("canvas");
   const context = canvas.getContext("2d");
   const status = element.querySelector(".function-graph__status");
+  const messageBox = status.parentElement;
+  const retry = messageBox.querySelector(".function-graph__retry");
+  retry.addEventListener("click", () => {
+    canvas.focus({ preventScroll: true });
+    onRetry?.();
+  }, { signal: events.signal });
   const legend = element.querySelector(".function-graph__legend");
   const fitButton = element.querySelector("[data-action='fit']");
   const annotations = element.querySelector(".function-graph__annotations");
@@ -316,11 +325,11 @@ export function createFunctionGraph({ onViewportChange, onIterationToggle, onIte
       scheduleDraw();
     },
     // Update the graph status message and its visibility.
-    setStatus(message = "") {
-      status.replaceChildren();
-      const dot = document.createElement("span");
-      status.append(dot, document.createTextNode(message));
+    setStatus(message = "", { retryable = false } = {}) {
+      status.textContent = message;
       status.hidden = !message;
+      messageBox.hidden = !message;
+      retry.hidden = !retryable || !onRetry;
     },
     resetView,
     fitMarkers,

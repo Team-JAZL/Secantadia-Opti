@@ -6,9 +6,17 @@ import { formatValue } from "../../js/format-value.js";
 export function createIterationTable({ onSelect } = {}) {
   const events = new AbortController();
   const element = document.createElement("section");
+  const headingId = `calculation-iterations-${crypto.randomUUID()}`;
   element.className = "iteration-table";
-  element.innerHTML = `<p class="iteration-table__notice" hidden></p><div class="iteration-table__empty">${icon("table")}<h3>No iterations yet</h3><p>Run a calculation to follow the method, one step at a time.</p></div><div class="iteration-table__scroll" tabindex="0" role="region" aria-label="Iteration data" hidden><table><caption>Calculation iterations</caption><thead></thead><tbody></tbody></table></div><p class="iteration-table__scroll-hint" hidden>Scroll horizontally to view all columns.</p>`;
+  element.innerHTML = `<p class="iteration-table__notice" hidden></p>
+    <div class="iteration-table__empty">${icon("table")}<h3>No iterations yet</h3><p>Run a calculation to follow the method, one step at a time.</p></div>
+    <h3 class="iteration-table__heading" id="${headingId}" hidden>Calculation iterations</h3>
+    <div class="iteration-table__scroll" tabindex="0" role="region" aria-label="Iteration data" hidden>
+      <table aria-labelledby="${headingId}"><thead></thead><tbody></tbody></table>
+    </div>
+    <p class="iteration-table__scroll-hint" hidden>Scroll horizontally to view all columns.</p>`;
   const empty = element.querySelector(".iteration-table__empty");
+  const heading = element.querySelector(".iteration-table__heading");
   const scroll = element.querySelector(".iteration-table__scroll");
   const hint = element.querySelector(".iteration-table__scroll-hint");
   let resetScrollPending = false;
@@ -61,7 +69,7 @@ export function createIterationTable({ onSelect } = {}) {
     // Render the supplied columns and rows without recalculating solver values.
     setData(columns = [], rows = [], message = "", notice = "", emptyTitle = "No iterations yet") {
       empty.hidden = rows.length > 0;
-      scroll.hidden = rows.length === 0;
+      heading.hidden = scroll.hidden = rows.length === 0;
       const noticeElement = element.querySelector(".iteration-table__notice");
       noticeElement.textContent = notice;
       noticeElement.hidden = !notice;

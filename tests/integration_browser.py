@@ -9,6 +9,7 @@ def check_boundary_contracts(browser):
       const {isSolverResult,isSampleData}=await import('/static/js/api-contracts.js');
       const {createApi,ApiRequestError,BackendUnavailableError}=await import('/static/js/api.js');
       const {mountWorkspace}=await import('/static/features/workspace/workspace.js');
+      const {expressionToLatex}=await import('/static/components/function-editor/expression-codec.js');
       const defaults={x0:'1',x1:'2',tolerance:'1e-6'};
       const invalid=['','  ','0x10','0b10','0o10','Infinity','-Infinity','NaN','2px','2e','1 2','--2','1e309'];
       const valid=['+2','-2.5','.5','2.','-.5e+2','+2E-3','  +2.5e0  '];
@@ -39,7 +40,7 @@ def check_boundary_contracts(browser):
         const host=document.createElement('div');host.style.cssText='position:fixed;inset:0';document.body.append(host);
         const unmount=mountWorkspace(host);
         try {
-          const input=host.querySelector('textarea');input.value='x^2-2';input.dispatchEvent(new Event('input',{bubbles:true}));
+          const input=host.querySelector('.function-editor__input');input.setValue(expressionToLatex('x^2-2'));input.dispatchEvent(new Event('input',{bubbles:true}));
           host.querySelector('.solver-controls__calculate').click();
           isolated=calls===before&&host.querySelector('.result-summary').dataset.status==='unavailable'&&
             !host.querySelector('.solver-controls__connection').hidden&&host.querySelector('.function-editor__syntax').textContent.includes('when connected')&&
@@ -59,10 +60,11 @@ def check_live_input_workflow(browser):
     result = browser.js("""(async () => {
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const until=async check=>{for(let i=0;i<150;i++){if(check())return;await wait(20)}throw new Error('Integration workflow timed out')};
+      const {expressionToLatex}=await import('/static/components/function-editor/expression-codec.js');
       const original=globalThis.fetch,requests=[];
       globalThis.fetch=async(url,options)=>{const r=await original(url,options);if(url==='/api/solve')requests.push({request:JSON.parse(options.body),status:r.status,result:await r.clone().json()});return r};
-      const edit=(selector,value)=>{const el=document.querySelector(selector);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))};
-      const expression=value=>edit('textarea',value),parameter=(key,value)=>edit(`.solver-controls__field--${key} input`,value);
+      const edit=(selector,value)=>{const el=document.querySelector(selector);if(el.matches('.function-editor__input')){let latex;try{latex=expressionToLatex(value)}catch{latex=value}el.setValue(latex);el.dispatchEvent(new Event('input',{bubbles:true}))}else{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))}};
+      const expression=value=>edit('.function-editor__input',value),parameter=(key,value)=>edit(`.solver-controls__field--${key} input`,value);
       const method=value=>{const el=document.querySelector('.solver-controls__select');el.value=value;el.dispatchEvent(new Event('change'))};
       const status=()=>document.querySelector('.result-summary').dataset.status;
       const rows=()=>document.querySelectorAll('.iteration-table tbody tr').length;
@@ -90,9 +92,9 @@ def check_live_input_workflow(browser):
         const numeric=requests.length===before&&document.querySelector('.solver-controls__field--x0 input').getAttribute('aria-invalid')==='true';
         parameter('x0','2');parameter('x1','2');await calculate('invalid');
         const field=requests.at(-1).status===400&&requests.at(-1).result.field==='x1'&&document.querySelector('.solver-controls__field--x1 input').getAttribute('aria-invalid')==='true';
-        expression('sin(');parameter('x1','3');await calculate('invalid');
-        const syntax=requests.at(-1).result.code==='expression_syntax'&&document.querySelector('.workspace').dataset.activePanel==='function'&&
-          document.querySelector('textarea').getAttribute('aria-invalid')==='true'&&!document.querySelector('.function-editor__error').hidden;
+        const beforeSyntax=requests.length;expression('sin(');parameter('x1','3');await calculate('invalid');
+        const syntax=requests.length===beforeSyntax&&document.querySelector('.workspace').dataset.activePanel==='function'&&
+          document.querySelector('.function-editor__input').getAttribute('aria-invalid')==='true'&&!document.querySelector('.function-editor__error').hidden;
         let partial=true;
         for(const name of ['secant','newton']) {
           method(name);expression('sqrt(x)+x^2+1');parameter('x0',name==='secant'?'1':'2');parameter('x1','2');
@@ -105,11 +107,11 @@ def check_live_input_workflow(browser):
         const count=requests.length;
         document.querySelector('.solver-controls__sample-button').click();await wait(300);
         const preview=requests.length===count&&!document.querySelector('.result-summary__notice').hidden&&markers()===0&&!document.querySelector('.result-summary__time');
-        document.querySelector('.app-header__appearance').click();document.querySelector('[data-element=water][data-mode=dark]').click();document.querySelector('.appearance-settings__close').click();
+        document.querySelector('.app-header__appearance').click();document.querySelector('.brilyante[data-stone=water]').click();document.querySelector('[data-preference=mode][data-value=dark]').click();document.querySelector('.appearance-settings__close').click();
         document.querySelector('[data-action=in]').click();await wait(350);
         const incidental=requests.length===count;
         document.querySelector('.solver-controls__reset').click();await wait(300);
-        const reset=status()==='idle'&&document.querySelector('textarea').value===''&&document.querySelector('select').value==='secant'&&
+        const reset=status()==='idle'&&document.querySelector('.function-editor__input').getValue('latex')===''&&document.querySelector('.solver-controls__select').value==='secant'&&
           document.querySelector('.solver-controls__field--x1 input').value==='3'&&rows()===0&&markers()===0&&document.documentElement.dataset.element==='water'&&document.documentElement.dataset.mode==='dark';
         const publicFields=requests.every(({request:r})=>Object.keys(r).sort().join(',')==='expression,method,parameters'&&Object.keys(r.parameters).sort().join(',')===(r.method==='secant'?'tolerance,x0,x1':'tolerance,x0'))&&
           document.querySelectorAll('.solver-controls__fields input').length===3;

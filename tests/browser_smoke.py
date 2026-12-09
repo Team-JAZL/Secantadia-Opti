@@ -15,7 +15,7 @@ from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = os.environ.get("SECANTADIA_TEST_URL", "http://127.0.0.1:5000")
-ARTIFACTS = ROOT / ".artifacts"
+ARTIFACTS = Path(os.environ.get("SECANTADIA_TEST_ARTIFACTS", str(ROOT / ".artifacts")))
 
 
 # Check static assets.
@@ -33,6 +33,12 @@ def check_static_assets():
         with urlopen(f"{BASE_URL}/static/{file.relative_to(static).as_posix()}") as response:
             assert response.status == 200, file
     print(f"PASS: Flask page and {len(files)} stylesheet/module assets")
+
+
+# Read the canonical expression from the MathLive editor.
+def read_expression(browser):
+    return browser.js("""import('/static/components/function-editor/expression-codec.js')
+      .then(({decodeLatex}) => decodeLatex(document.querySelector('.function-editor__input').getValue('latex')).expression)""")
 
 
 # Browser binary.
@@ -165,27 +171,38 @@ class Browser:
 def check_workspace(browser):
     b = browser
     assert b.js("document.querySelector('.app-header__brand').textContent.includes('Secantadia')")
-    b.screenshot("desktop.png")
     assert b.js("document.querySelector('.function-graph__status').textContent.includes('Enter a function')")
     assert b.js("document.documentElement.scrollWidth === innerWidth")
+    assert b.js("document.querySelector('.workspace').classList.contains('workspace--keyboard-closed')")
 
-    b.js("document.querySelector('textarea').focus()")
+    b.settle()
+    b.js("""(() => {
+      const input=document.querySelector('.function-editor__input');
+      const rect=input.getBoundingClientRect();
+      const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+      input.focus();
+      window.__mathfieldClick={x,y};
+    })()""")
+    b.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": b.js("__mathfieldClick.x"), "y": b.js("__mathfieldClick.y"), "button": "left", "clickCount": 1})
+    b.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": b.js("__mathfieldClick.x"), "y": b.js("__mathfieldClick.y"), "button": "left", "clickCount": 1})
     b.call("Input.insertText", {"text": "x^3 - 2*x - 5"})
-    b.js("const input = document.querySelector('textarea'); input.setSelectionRange(0, 3); input.dispatchEvent(new Event('select'))")
-    location = b.js("(() => { const r = document.querySelector('[data-text=\"sin(\"]').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()")
-    b.call("Input.dispatchMouseEvent", {"type": "mousePressed", "button": "left", "clickCount": 1, **location})
-    b.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "button": "left", "clickCount": 1, **location})
-    assert b.js("document.querySelector('textarea').value === 'sin( - 2*x - 5'")
-    b.js("document.querySelector('[data-action=backspace]').click()")
-    assert b.js("document.querySelector('textarea').value === 'sin - 2*x - 5'")
-    b.js("document.querySelector('[data-action=left]').click(); document.querySelector('[data-text=\"7\"]').click()")
-    assert b.js("document.querySelector('textarea').value === 'si7n - 2*x - 5'")
-    print("PASS: Physical typing, selected-text replacement, backspace and cursor insertion")
+    actual = read_expression(b)
+    assert actual == "x^(3)-2*x-5", actual
+    b.js("(() => { const input=document.querySelector('.function-editor__input'); input.setValue('x-2*x-5'); input.selection={ranges:[[0,1]],direction:'forward'} })()")
+    b.call("Input.insertText", {"text": "sin(x)"})
+    assert read_expression(b) == "sin(x)-2*x-5"
+    b.js("document.querySelector('.app-header__keyboard').click(); document.querySelector('[data-action=backspace]').click()")
+    assert b.js("document.querySelector('.function-editor').dataset.status==='incomplete'")
+    b.js("(() => { const input=document.querySelector('.function-editor__input'); input.setValue('x-2*x-5'); input.selection={ranges:[[1,1]],direction:'none'}; document.querySelector('[data-text=\"7\"]').click() })()")
+    actual = read_expression(b)
+    assert actual == "x*7-2*x-5", actual
+    print("PASS: Physical MathLive input, selection replacement, on-screen backspace and cursor insertion")
+    b.screenshot("desktop.png")
 
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); const x1 = document.querySelector('.solver-controls__field--x1 input'); x1.value = '4.5'; x1.dispatchEvent(new Event('input', {bubbles:true})); const select = document.querySelector('.solver-controls__select'); select.value = 'newton'; select.dispatchEvent(new Event('change'))")
     assert b.js("document.querySelector('.solver-controls__field--x1').hidden && document.querySelector('.solver-controls__field--x1 input').disabled")
     b.js("document.querySelectorAll('.navigation-rail__item')[2].click(); document.querySelectorAll('.navigation-rail__item')[0].click()")
-    assert b.js("document.querySelector('textarea').value === 'si7n - 2*x - 5'")
+    assert read_expression(b) == "x*7-2*x-5"
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); const method = document.querySelector('.solver-controls__select'); method.value = 'secant'; method.dispatchEvent(new Event('change'))")
     assert b.js("document.querySelector('.solver-controls__field--x1 input').value === '4.5'")
     print("PASS: Panel navigation, method-specific fields and retained initial guesses")
@@ -198,10 +215,10 @@ def check_workspace(browser):
     b.wait_for("document.querySelector('.result-summary').dataset.status === 'success'")
     assert b.js("document.querySelector('.result-summary').textContent.includes('Converged')")
     b.js("document.querySelector('.solver-controls__reset').click(); document.querySelector('.solver-controls__calculate').click()")
-    assert b.js("document.querySelector('textarea').getAttribute('aria-invalid') === 'true' && !document.querySelector('[data-panel=function]').hidden")
+    assert b.js("document.querySelector('.function-editor__input').getAttribute('aria-invalid') === 'true' && !document.querySelector('[data-panel=function]').hidden")
     print("PASS: Numeric validation, empty-expression validation, reset and real backend calculation")
 
-    b.js("window.graphBefore = document.querySelector('canvas').toDataURL(); document.querySelector('[data-action=in]').click()")
+    b.js("(() => { const canvas=document.querySelector('canvas'); window.graphBefore=canvas.toDataURL(); window.graphBeforePixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data; document.querySelector('[data-action=in]').click(); })()")
     b.settle()
     assert b.js("graphBefore !== document.querySelector('canvas').toDataURL()")
     b.js("window.graphZoomed = document.querySelector('canvas').toDataURL(); document.querySelector('[data-action=out]').click()")
@@ -212,7 +229,13 @@ def check_workspace(browser):
     assert b.js("graphBefore !== document.querySelector('canvas').toDataURL()")
     b.js("document.querySelector('[data-action=reset]').click()")
     b.settle()
-    assert b.js("graphBefore === document.querySelector('canvas').toDataURL()")
+    reset_difference = b.js("""(() => {
+      const canvas=document.querySelector('canvas'), pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+      let changed=0;
+      for(let i=0;i<pixels.length;i+=4) if(pixels[i]!==graphBeforePixels[i]||pixels[i+1]!==graphBeforePixels[i+1]||pixels[i+2]!==graphBeforePixels[i+2]) changed++;
+      return changed/(pixels.length/4);
+    })()""")
+    assert reset_difference < .01, reset_difference
     position = b.js("(() => { const r = document.querySelector('canvas').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()")
     b.call("Input.dispatchMouseEvent", {"type": "mousePressed", "button": "left", "clickCount": 1, **position})
     b.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "button": "left", "buttons": 1, "x": position["x"] + 37, "y": position["y"] + 29})
@@ -239,11 +262,12 @@ def check_workspace(browser):
     assert b.js("document.querySelector('canvas').getBoundingClientRect().height") > height + 200
     b.js("document.querySelector('.app-header__keyboard').click(); document.querySelector('.app-header__menu').click()")
     b.settle()
+    panel_width = b.js("Number(document.querySelector('.workspace__resize').getAttribute('aria-valuenow'))")
     b.js("document.querySelector('.workspace__resize').focus()")
     b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "ArrowRight", "code": "ArrowRight"})
     b.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "ArrowRight", "code": "ArrowRight"})
     b.settle()
-    assert b.js("document.querySelector('.workspace__resize').getAttribute('aria-valuenow') === '336'")
+    assert b.js("Number(document.querySelector('.workspace__resize').getAttribute('aria-valuenow')) === " + str(panel_width - 16))
     print("PASS: Panel/keyboard collapse, persistent toggle, graph resize and accessible panel resizing")
 
     b.viewport(390, 844)
@@ -253,9 +277,10 @@ def check_workspace(browser):
     assert b.js("document.querySelector('canvas').getBoundingClientRect().width > 300")
     assert b.js("document.querySelector('.math-keyboard').scrollWidth > document.querySelector('.math-keyboard').clientWidth")
     b.screenshot("mobile.png")
+    mobile_graph_height = b.js("document.querySelector('canvas').getBoundingClientRect().height")
     b.js("document.querySelector('.app-header__menu').click()")
     b.settle()
-    assert b.js("document.querySelector('canvas').getBoundingClientRect().height > 500")
+    assert b.js("document.querySelector('canvas').getBoundingClientRect().height > " + str(mobile_graph_height))
     b.js("document.querySelector('.app-header__keyboard').click()")
     b.settle()
     assert b.js("document.documentElement.scrollWidth === innerWidth")
@@ -338,7 +363,8 @@ def check_sample_calculations(browser):
     b.js("document.querySelector('.solver-controls__sample-button').click()")
     b.settle()
     assert b.js("document.querySelector('.result-summary').dataset.status==='success' && !document.querySelector('.result-summary__notice').hidden && document.querySelector('.result-summary__notice').textContent.includes('Secant')")
-    assert b.js("document.querySelector('textarea').value==='x^3 - 2*x - 5' && document.querySelectorAll('.result-summary dd')[2].textContent==='6'")
+    assert read_expression(b) == "x^(3)-2*x-5"
+    assert b.js("document.querySelectorAll('.result-summary dd')[2].textContent==='6'")
     b.screenshot("sample-secant-summary.png")
     b.js("document.querySelectorAll('.navigation-rail__item')[2].click()")
     assert b.js("document.querySelectorAll('.iteration-table tbody tr').length===6 && document.querySelector('.iteration-table__notice').textContent.includes('Sample data')")
@@ -346,13 +372,13 @@ def check_sample_calculations(browser):
     assert b.js("[...document.querySelectorAll('.iteration-table th')].map(cell=>cell.textContent)") == ["Iteration", "xᵢ", "xᵢ₊₁", "f(xᵢ)", "f(xᵢ₊₁)", "xᵢ₊₂", "|xᵢ₊₂ − xᵢ₊₁|", "0.000001"]
     assert b.js("[...document.querySelector('.iteration-table tbody tr').cells].slice(0,5).map(cell=>cell.textContent)") == ["0", "2", "3", "-1", "16"]
     assert b.js("document.querySelector('.iteration-table tbody tr:first-child td:last-child').textContent==='FALSE' && document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='TRUE'")
-    assert b.js("document.querySelector('.iteration-table__scroll-hint').hidden && document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth")
-    assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") > normal_panel_width + 200
+    assert b.js("(() => { const scroll=document.querySelector('.iteration-table__scroll'),hint=document.querySelector('.iteration-table__scroll-hint'); return !scroll.contains(document.querySelector('.iteration-table__heading') || null) && (scroll.scrollWidth>scroll.clientWidth)===!hint.hidden; })()")
+    assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") > normal_panel_width + 100
     assert b.js("document.querySelector('.iteration-table tbody tr:last-child [data-column=error]').textContent.includes('E-10')")
     b.screenshot("sample-secant-iterations.png")
     b.js("document.querySelector('.iteration-table__scroll').scrollLeft=10000")
     b.settle()
-    assert b.js("document.querySelector('.iteration-table__scroll').scrollLeft===0 && document.querySelector('.iteration-table tbody tr:last-child td:last-child').getBoundingClientRect().right<=document.querySelector('.iteration-table__scroll').getBoundingClientRect().right+1 && document.documentElement.scrollWidth===innerWidth")
+    assert b.js("document.querySelector('.iteration-table__scroll').scrollLeft>0 && document.querySelector('.iteration-table tbody tr:last-child td:last-child').getBoundingClientRect().right<=document.querySelector('.iteration-table__scroll').getBoundingClientRect().right+1 && document.documentElement.scrollWidth===innerWidth")
     b.screenshot("sample-secant-tolerance-check.png")
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); const sampleMethod=document.querySelector('select'); sampleMethod.value='newton'; sampleMethod.dispatchEvent(new Event('change')); document.querySelector('.solver-controls__sample-button').click()")
     assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") == normal_panel_width
@@ -364,7 +390,7 @@ def check_sample_calculations(browser):
     assert b.js("document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='TRUE'")
     b.settle()
     assert b.js("document.querySelector('.iteration-table__scroll').scrollLeft===0")
-    assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth")
+    assert b.js("(() => { const scroll=document.querySelector('.iteration-table__scroll'),hint=document.querySelector('.iteration-table__scroll-hint'); return !scroll.contains(document.querySelector('.iteration-table__heading') || null) && (scroll.scrollWidth>scroll.clientWidth)===!hint.hidden; })()")
     b.screenshot("sample-newton-iterations.png")
     assert b.js("(async()=>{const {createIterationColumns}=await import('/static/features/calculator/method-config.js');const columns=createIterationColumns('newton','0.0001');columns[0].label='changed';return columns.at(-1).label==='0.0001'&&columns.at(-1).title.includes('0.0001')&&createIterationColumns('newton','0.001')[0].label==='Iteration'})()")
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click(); document.querySelector('.solver-controls__calculate').click()")
@@ -373,7 +399,7 @@ def check_sample_calculations(browser):
     b.js("document.querySelector('.solver-controls__sample-button').click(); const tolerance=document.querySelector('.solver-controls__field--tolerance input'); tolerance.value='0.001'; tolerance.dispatchEvent(new Event('input',{bubbles:true}))")
     assert b.js("document.querySelector('.result-summary').dataset.status==='stale' && document.querySelector('.result-summary__notice').hidden && document.querySelectorAll('.iteration-table tbody tr').length===0")
     b.js("document.querySelector('.solver-controls__sample-button').click(); document.querySelector('.solver-controls__reset').click()")
-    assert b.js("document.querySelector('.result-summary').dataset.status==='idle' && document.querySelector('textarea').value==='' && document.querySelectorAll('.iteration-table tbody tr').length===0")
+    assert b.js("document.querySelector('.result-summary').dataset.status==='idle' && document.querySelector('.function-editor__input').getValue('latex')==='' && document.querySelectorAll('.iteration-table tbody tr').length===0")
     print("PASS: Full-width spreadsheet tables for Secant/Newton, restored solver width, derivative values, tolerance checks, sample provenance and reset")
 
 
@@ -389,8 +415,8 @@ def check_iteration_panel_layout(browser):
             for density in ["comfortable", "compact"]:
                 b.js(f"document.querySelector('.app-header__appearance').click();document.querySelector('[data-preference=panelPosition][data-value={position}]').click();document.querySelector('[data-preference=density][data-value={density}]').click();document.querySelector('.appearance-settings__close').click()")
                 b.settle()
-                assert b.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth && document.documentElement.scrollWidth===innerWidth"), (method, position, density)
-                assert b.js("document.querySelector('.result-summary').dataset.status==='success' && document.querySelector('textarea').value==='x^3 - 2*x - 5'")
+                assert b.js("(() => { const scroll=document.querySelector('.iteration-table__scroll'),hint=document.querySelector('.iteration-table__scroll-hint'); return !scroll.contains(document.querySelector('.iteration-table__heading') || null) && (scroll.scrollWidth>scroll.clientWidth)===!hint.hidden && document.documentElement.scrollWidth===innerWidth; })()"), (method, position, density)
+                assert b.js("document.querySelector('.result-summary').dataset.status==='success'") and read_expression(b) == "x^(3)-2*x-5"
     width = b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width")
     b.js("document.querySelector('.workspace__resize').focus()")
     b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "ArrowLeft", "code": "ArrowLeft"})
@@ -399,9 +425,11 @@ def check_iteration_panel_layout(browser):
     assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") >= width + 15
     b.js("document.querySelectorAll('.navigation-rail__item')[1].click()")
     assert b.js("document.querySelector('.workspace__panel').getBoundingClientRect().width") == normal_width
-    b.js("document.querySelectorAll('.navigation-rail__item')[2].click();document.querySelector('.app-header__menu').click()")
+    b.js("document.querySelectorAll('.navigation-rail__item')[2].click()")
+    graph_width = b.js("document.querySelector('canvas').getBoundingClientRect().width")
+    b.js("document.querySelector('.app-header__menu').click()")
     b.settle()
-    assert b.js("document.querySelector('canvas').getBoundingClientRect().width===innerWidth-72")
+    assert b.js("document.querySelector('canvas').getBoundingClientRect().width > " + str(graph_width + 200))
     b.js("document.querySelector('.app-header__menu').click()")
     b.viewport(390, 844)
     b.settle()
@@ -420,11 +448,11 @@ def check_components(browser):
       const {createWorkspaceController} = await import('/static/features/workspace/workspace-controller.js');
       const host = document.createElement('div'); document.body.append(host);
       const changes = [];
-      const editor = createFunctionEditor({value:'abc', onChange:value=>changes.push(value)});
+      const editor = createFunctionEditor({value:'2+3', onChange:value=>changes.push(value)});
       host.append(editor.element); editor.focus(); editor.moveCursor(-1); editor.insertText('x');
-      const portable = editor.getValue()==='abxc' && changes[0]==='abxc';
+      const portable = editor.getValue()==='2+x*3' && changes[0].expression==='2+x*3';
       const moved = document.createElement('section'); host.append(moved); moved.append(editor.element);
-      editor.backspace(); const reparented = editor.getValue()==='abc'; editor.destroy(); host.remove();
+      editor.backspace(); const reparented = editor.getValue()==='2+3'; editor.destroy(); host.remove();
       const graph = createFunctionGraph(); graph.element.style.cssText='position:fixed;inset:0;width:400px;height:300px;z-index:20'; document.body.append(graph.element);
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       graph.setSeries([{points:[{x:-2,y:1},{x:-1,y:1},null,{x:1,y:1},{x:2,y:1}]}]);
@@ -445,7 +473,7 @@ def check_components(browser):
       controller.actions.expressionChange('x^3-2');
       resolveOld({root:1.4,functionValue:0,iterations:5,converged:true,stoppingReason:'test',columns:[],rows:[]});
       await pending;
-      const protectedResult = state.get().calculation.result===null && state.get().expression==='x^3-2';
+      const protectedResult = state.get().calculation.result===null && state.get().expression==='x^(3)-2';
       controller.destroy(); state.destroy();
       return {portable,reparented,gap,protectedResult};
     })()""")

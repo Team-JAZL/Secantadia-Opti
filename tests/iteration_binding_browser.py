@@ -62,15 +62,17 @@ def install_live_probe(browser):
         if(url==='/api/solve') {probe.solves++;probe.request=JSON.parse(options.body);probe.result=await response.clone().json();}
         return response;
       };
-      probe.edit=(selector,value)=>{const input=document.querySelector(selector);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));};
-      probe.method=method=>{const select=document.querySelector('select');select.value=method;select.dispatchEvent(new Event('change'));};
+      probe.edit=(selector,value)=>{const input=document.querySelector(selector);if(input.matches('.function-editor__input')){input.setValue(value);input.dispatchEvent(new Event('input',{bubbles:true}))}else{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}};
+      probe.method=method=>{const select=document.querySelector('.solver-controls__select');select.value=method;select.dispatchEvent(new Event('change'));};
     })()""")
 
 
 # Calculate.
 def calculate(browser, method, expression="x^3-2*x-5", x0="2", x1="3", tolerance="0.000001"):
-    browser.js(f"""(() => {{
-      const p=iterationBindingTest;p.method({json.dumps(method)});p.edit('textarea',{json.dumps(expression)});
+    browser.js(f"""(async () => {{
+      const {{expressionToLatex}}=await import('/static/components/function-editor/expression-codec.js');
+      const p=iterationBindingTest;p.method({json.dumps(method)});
+      const input=document.querySelector('.function-editor__input');input.setValue(expressionToLatex({json.dumps(expression)}));input.dispatchEvent(new Event('input',{{bubbles:true}}));
       for(const [key,value] of Object.entries({json.dumps(dict(x0=x0, x1=x1, tolerance=tolerance))})) p.edit(`.solver-controls__field--${{key}} input`,value);
       document.querySelector('.solver-controls__calculate').click();
     }})()""")
@@ -167,7 +169,7 @@ def check_long_traces_and_layout(browser):
         assert result["count"] == count
         browser.js("document.querySelectorAll('.navigation-rail__item')[2].click()")
         browser.settle()
-        assert browser.js("document.querySelector('.iteration-table__scroll').scrollWidth<=document.querySelector('.iteration-table__scroll').clientWidth&&document.documentElement.scrollWidth===innerWidth")
+        assert browser.js("(() => {const s=document.querySelector('.iteration-table__scroll'),hint=document.querySelector('.iteration-table__scroll-hint');return document.documentElement.scrollWidth===innerWidth&&(s.scrollWidth>s.clientWidth)===!hint.hidden&&!s.contains(document.querySelector('.iteration-table__heading'))})()")
         assert browser.js("document.querySelector('.iteration-table tbody tr:last-child [data-column=error]').textContent.includes('E-')")
         scroll_to_last_update(browser)
         browser.screenshot(f"iterations-live-{method}-desktop.png")
@@ -195,10 +197,10 @@ def check_sample_and_reset(browser):
         browser.wait_for("document.querySelector('.result-summary').dataset.status==='success'&&document.querySelector('.result-summary__notice').hidden")
         assert browser.js("iterationBindingTest.solves") == calls + 1
         assert_bound_result(browser, method)
-        browser.js("iterationBindingTest.method(document.querySelector('select').value==='secant'?'newton':'secant')")
+        browser.js("iterationBindingTest.method(document.querySelector('.solver-controls__select').value==='secant'?'newton':'secant')")
         assert browser.js("document.querySelector('.result-summary').dataset.status==='stale'&&document.querySelectorAll('.iteration-table tbody tr').length===0&&document.querySelectorAll('.function-graph__legend li').length===0")
     browser.js("document.querySelector('.solver-controls__reset').click()")
-    assert browser.js("document.querySelector('select').value==='secant'&&document.querySelector('.result-summary').dataset.status==='idle'&&document.querySelector('.result-summary__notice').hidden&&document.querySelector('.iteration-table__notice').hidden&&document.querySelectorAll('.iteration-table tbody tr').length===0&&document.querySelector('.iteration-table__empty h3').textContent==='No iterations yet'")
+    assert browser.js("document.querySelector('.solver-controls__select').value==='secant'&&document.querySelector('.result-summary').dataset.status==='idle'&&document.querySelector('.result-summary__notice').hidden&&document.querySelector('.iteration-table__notice').hidden&&document.querySelectorAll('.iteration-table tbody tr').length===0&&document.querySelector('.iteration-table__empty h3').textContent==='No iterations yet'")
     print("PASS: Recorded sample provenance, Calculate calls live solver, method switch and reset clear results")
 
 

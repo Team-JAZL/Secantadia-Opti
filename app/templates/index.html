@@ -15,9 +15,11 @@
         rel="stylesheet"
         href="{{ url_for('static', filename='css/main.css') }}"
         >
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/encantadia-review.css') }}">
     <script type="module" blocking="render" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body>
+  <a class="review-skip" href="#review-workspace">Skip to workspace</a>
   <div id="app"></div>
   <noscript>Enable JavaScript to use the Secantadia workspace.</noscript>
 

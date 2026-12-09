@@ -1,5 +1,5 @@
 // Schedule graph sampling and keep curve and calculation marker lifetimes separate.
-import { ApiRequestError } from "../../js/api.js";
+import { ApiRequestError, BackendUnavailableError } from "../../js/api.js";
 
 // Sampling owns curve data; calculation markers have an independent lifetime.
 export function createWorkspacePlot({ api, graph, editor }) {
@@ -50,7 +50,7 @@ export function createWorkspacePlot({ api, graph, editor }) {
           graph.setSeries([]);
           samplingMarkers = [];
           renderMarkers();
-          graph.setStatus(error.message || "Function plotting failed");
+          graph.setStatus(error.message || "Function plotting failed", { retryable: error instanceof BackendUnavailableError });
           const expressionError = error instanceof ApiRequestError && (error.field === "expression" || error.code?.startsWith("expression_"));
           editor.setError(expressionError ? error.message : "", "sampling");
         }
