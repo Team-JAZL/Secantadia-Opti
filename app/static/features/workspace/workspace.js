@@ -13,6 +13,7 @@ import { createApi } from "../../js/api.js";
 import { createAppearanceService } from "../../appearance/appearance-service.js";
 import { createAppearanceSettings } from "../../components/appearance-settings/appearance-settings.js";
 import { icon } from "../../js/icons.js";
+import { atmosphereMarkup, mountQuickGuide } from "../../js/encantadia-review.js";
 
 // Mount workspace.
 export function mountWorkspace(container, { api = createApi(), appearance } = {}) {
@@ -26,19 +27,25 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   const element = document.createElement("div");
   element.className = "workspace";
   element.innerHTML = `
+    ${atmosphereMarkup}
     <header class="workspace__header"></header>
-    <nav class="workspace__navigation"
-         aria-label="Workspace panels"></nav>
-    <aside class="workspace__panel" id="workspace-panel" aria-label="Function panel">
-      <div class="workspace__panel-heading"><h1 tabindex="-1">Function</h1><button class="workspace__panel-close" type="button" aria-label="Hide input panel">${icon("close")}</button></div>
-      <div class="workspace__panel-body">
-        <section class="workspace__view" data-panel="function" aria-label="Function editor"><div class="workspace__editor-slot"></div><div class="workspace__function-note">${icon("info")}<div><h2>A place to start exploring</h2><p>Enter a function, then set your initial guesses in Solver to find a root.</p><button type="button" class="workspace__open-solver">Open solver ${icon("arrow")}</button></div></div><div class="workspace__integration-note">The curve updates as you type. Gaps indicate undefined values or suspected discontinuities; sampling may miss narrow features.</div></section>
-        <section class="workspace__view" data-panel="solver" aria-label="Solver settings" hidden></section>
-        <section class="workspace__view" data-panel="iterations" aria-label="Iteration history" hidden></section>
-      </div>
-      <div class="workspace__resize" role="separator" tabindex="0" aria-label="Resize input panel" aria-orientation="vertical" aria-valuemin="280" aria-valuemax="520" aria-valuenow="320"></div>
-    </aside>
-    <main class="workspace__graph"></main>
+    <div class="workspace__workarea">
+      <aside class="workspace__panel" id="workspace-panel" aria-label="Function panel">
+        <div class="workspace__panel-heading"><h2 tabindex="-1">Function</h2><button class="workspace__panel-close" type="button" aria-label="Hide input panel" title="Hide workbench">${icon("close")}</button></div>
+        <nav class="workspace__navigation" aria-label="Workspace panels"></nav>
+        <div class="workspace__panel-body">
+          <section class="workspace__view" data-panel="function" aria-label="Function editor"><div class="workspace__editor-slot"></div><div class="workspace__function-note">${icon("info")}<div><h3>Ready to find a root?</h3><p>Open Solver to choose a method and enter your starting guesses.</p><button type="button" class="workspace__open-solver">Open solver</button></div></div><div class="workspace__integration-note">Gaps in the curve show undefined values or possible breaks.</div></section>
+          <section class="workspace__view" data-panel="solver" aria-label="Solver settings" hidden></section>
+          <section class="workspace__view" data-panel="iterations" aria-label="Iteration history" hidden></section>
+        </div>
+        <div class="workspace__resize" role="separator" tabindex="0" aria-label="Resize input panel" aria-orientation="vertical" aria-valuemin="280" aria-valuemax="520" aria-valuenow="386"></div>
+      </aside>
+      <main class="workspace__graph" id="review-workspace" aria-labelledby="graph-title" tabindex="-1">
+        <div class="workspace__graph-heading"><h1 id="graph-title">Function graph</h1><div class="workspace__graph-tools"></div></div>
+        <div class="workspace__plot"></div>
+        <div class="workspace__graph-options"></div>
+      </main>
+    </div>
     <section class="workspace__keyboard" id="workspace-keyboard" aria-label="Mathematical keyboard"></section>
   `;
   if (!api.capabilities.sampling) {
@@ -49,7 +56,7 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   const navigation = createNavigationRail({ onNavigate: actions.navigate });
   const editor = createFunctionEditor({ onChange: actions.expressionChange });
   const solver = createSolverControls({ onMethodChange: actions.methodChange, onParameterChange: actions.parameterChange, onCalculate: actions.calculate, onReset: actions.reset, onLoadSample: actions.loadSample });
-  const graph = createFunctionGraph({ onViewportChange: actions.viewportChange, onIterationToggle: actions.showIterations, onIterationSelect: actions.selectIteration });
+  const graph = createFunctionGraph({ onViewportChange: actions.viewportChange, onIterationToggle: actions.showIterations, onIterationSelect: actions.selectIteration, onRetry: actions.retryPlot });
   const keyboard = createMathKeyboard({ onAction: actions.keyboardAction, onClose: actions.closeKeyboard });
   const summary = createResultSummary();
   const table = createIterationTable({ onSelect: actions.selectIteration });
@@ -58,26 +65,35 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   element.querySelector(".workspace__editor-slot").append(editor.element);
   element.querySelector('[data-panel="solver"]').append(solver.element, summary.element);
   element.querySelector('[data-panel="iterations"]').append(table.element);
-  element.querySelector(".workspace__graph").append(graph.element);
+  const plotControls = graph.element.querySelector(".function-graph__controls");
+  const plotSettings = graph.element.querySelector(".function-graph__settings");
+  const plotAnnotations = graph.element.querySelector(".function-graph__annotations");
+  element.querySelector(".workspace__plot").append(graph.element);
+  element.querySelector(".workspace__graph-tools").append(plotControls);
+  element.querySelector(".workspace__graph-options").append(plotSettings, plotAnnotations);
+  graph.element.querySelector(".function-graph__details").remove();
   const keyboardRegion = element.querySelector(".workspace__keyboard");
   keyboardRegion.append(keyboard.element);
   element.append(settings.element);
   const panel = element.querySelector(".workspace__panel");
-  const panelHeading = element.querySelector(".workspace__panel-heading h1");
+  const panelHeading = element.querySelector(".workspace__panel-heading h2");
+  const workarea = element.querySelector(".workspace__workarea");
   const resizeHandle = element.querySelector(".workspace__resize");
   const views = [...element.querySelectorAll(".workspace__view")];
   const panelNames = { function: "Function", solver: "Solver", iterations: "Iterations" };
   let lastActivePanel;
-  let lastKeyboardVisible = true;
+  let lastKeyboardVisible = false;
   let lastPanelCollapsed = false;
   let resizeDrag;
   let resizeFrame = 0;
   let pendingWidth;
+  mountQuickGuide(element, summary.element, events.signal);
 
   // Apply preferences.
   function applyPreferences(preferences) {
     element.dataset.panelPosition = preferences.panelPosition;
     element.dataset.density = preferences.density;
+    header.setBrilyante(preferences.element);
   }
 
   // Set layout.
@@ -112,11 +128,8 @@ export function mountWorkspace(container, { api = createApi(), appearance } = {}
   element.querySelector(".workspace__open-solver").addEventListener("click", () => actions.navigate("solver"), { signal: events.signal });
   // Get panel width range.
   function getPanelWidthRange() {
-    if (state.get().activePanel === "iterations") {
-      const max = Math.max(280, element.clientWidth - 72);
-      return { min: Math.min(max, Math.max(280, table.getPreferredWidth() + 1)), max };
-    }
-    return { min: 280, max: Math.max(280, Math.min(520, element.clientWidth - 300, element.clientWidth * .45)) };
+    const limit = state.get().activePanel === "iterations" ? 770 : 530;
+    return { min: 280, max: Math.max(280, Math.min(limit, workarea.clientWidth - 260)) };
   }
   // Clamp width.
   function clampWidth(value) {

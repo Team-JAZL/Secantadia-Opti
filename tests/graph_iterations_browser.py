@@ -66,7 +66,8 @@ def check_iteration_interaction(browser):
     result = browser.js("""(async () => {
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const until=async check=>{for(let i=0;i<150;i++){if(check())return;await wait(30)}throw Error('Iteration UI timed out')};
-      const edit=(selector,value)=>{const input=document.querySelector(selector);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))};
+      const {expressionToLatex}=await import('/static/components/function-editor/expression-codec.js');
+      const edit=(selector,value)=>{const input=document.querySelector(selector);if(input.matches('.function-editor__input')){input.setValue(expressionToLatex(value));input.dispatchEvent(new Event('input',{bubbles:true}))}else{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))}};
       const parameter=(name,value)=>edit(`.solver-controls__field--${name} input`,value);
       const toggle=()=>document.querySelector('.graph-iterations input');
       const selector=()=>document.querySelector('.graph-iterations select');
@@ -80,7 +81,7 @@ def check_iteration_interaction(browser):
       try {
         document.querySelector('.solver-controls__reset').click();
         checks.empty=toggle().disabled&&document.querySelector('.graph-iterations__navigation').hidden;
-        edit('textarea','x^3-2*x-5');parameter('x0','2');parameter('x1','3');
+        edit('.function-editor__input','x^3-2*x-5');parameter('x0','2');parameter('x1','3');
         await calculate();await until(()=>document.querySelector('.function-graph__status').hidden);
         checks.defaultOff=!toggle().checked&&!toggle().disabled&&document.querySelector('.function-graph__construction-key').hidden&&labels().some(label=>label.includes('Approximate root'));
         const base=document.querySelector('canvas').toDataURL();
@@ -111,7 +112,7 @@ def check_iteration_interaction(browser):
         checks.restart=toggle().checked&&selector().value==='0'&&labels()[1].startsWith('Next x₁');
         document.querySelector('.solver-controls__sample-button').click();
         checks.sample=toggle().disabled&&labels().length===0&&document.querySelector('.function-graph__construction-key').hidden;
-        edit('textarea','x-2');parameter('x0','2');await calculate();
+        edit('.function-editor__input','x-2');parameter('x0','2');await calculate();
         checks.exactInitial=toggle().disabled&&labels().some(label=>label.includes('Approximate root'))&&document.querySelector('.function-graph__construction-key').hidden;
         document.querySelector('.solver-controls__reset').click();
         checks.reset=toggle().disabled&&labels().length===0&&document.querySelector('.function-graph__construction-key').hidden;
@@ -125,16 +126,17 @@ def check_iteration_interaction(browser):
 # Capture readable step controls and plot constructions in desktop and mobile themes.
 def check_iteration_layout(browser):
     browser.viewport(1400, 900)
-    browser.js("""(() => {
-      for(const [selector,value] of [['textarea','x^2-2'],['.solver-controls__field--x0 input','1'],['.solver-controls__field--x1 input','2']]) {
-        const input=document.querySelector(selector);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+    browser.js("""(async () => {
+      const {expressionToLatex}=await import('/static/components/function-editor/expression-codec.js');
+      for(const [selector,value] of [['.function-editor__input','x^2-2'],['.solver-controls__field--x0 input','1'],['.solver-controls__field--x1 input','2']]) {
+        const input=document.querySelector(selector);if(input.matches('.function-editor__input')){input.setValue(expressionToLatex(value));input.dispatchEvent(new Event('input',{bubbles:true}))}else{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
       }
       document.querySelector('.solver-controls__calculate').click();
     })()""")
     browser.wait_for("document.querySelector('.result-summary').dataset.status==='success'&&document.querySelector('.function-graph__status').hidden")
     browser.js("if(!document.querySelector('.graph-iterations input').checked)document.querySelector('.graph-iterations input').click()")
     for mode in ("light", "dark"):
-        browser.js(f"document.querySelector('.app-header__appearance').click();document.querySelector('[data-element=water][data-mode={mode}]').click();document.querySelector('.appearance-settings__close').click()")
+        browser.js(f"document.querySelector('.app-header__appearance').click();document.querySelector('.brilyante[data-stone=water]').click();document.querySelector('[data-preference=mode][data-value={mode}]').click();document.querySelector('.appearance-settings__close').click()")
         browser.settle()
         browser.screenshot(f"graph-iterations-{mode}.png")
     browser.js("(() => {const method=document.querySelector('.solver-controls select');method.value='newton';method.dispatchEvent(new Event('change'));document.querySelector('.solver-controls__calculate').click()})()")
@@ -155,7 +157,7 @@ def check_iteration_layout(browser):
         browser.js("document.querySelector('.app-header__menu').click();document.querySelector('.app-header__keyboard').click();document.querySelector('[data-action=fit]').click()")
         browser.wait_for("document.querySelector('.function-graph__status').hidden")
         browser.settle()
-        assert browser.js("(() => {const box=document.querySelector('.function-graph').getBoundingClientRect(),controls=document.querySelector('.graph-iterations').getBoundingClientRect();return controls.left>=box.left&&controls.right<=box.right&&controls.bottom<=box.bottom})()")
+        assert browser.js("(() => {const box=document.querySelector('.workspace__graph').getBoundingClientRect(),controls=document.querySelector('.graph-iterations').getBoundingClientRect();return controls.left>=box.left&&controls.right<=box.right&&controls.top>=box.top&&controls.bottom<=box.bottom})()")
         browser.screenshot(f"graph-iterations-{width}px.png")
         browser.js("document.querySelector('.app-header__menu').click();document.querySelector('.app-header__keyboard').click()")
     print("PASS: Theme and narrow-screen iteration control layout")

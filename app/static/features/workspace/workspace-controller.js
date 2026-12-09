@@ -139,6 +139,8 @@ export function createWorkspaceController({ state, api, appearance }) {
     },
     // Viewport change.
     viewportChange(viewport, { source = "interaction" } = {}) { state.update({ viewport, viewportChangeSource: source }); },
+    // Repeat sampling with the current expression and viewport after a connection loss.
+    retryPlot() { plot?.schedule(state.get()); },
     // Resize panel.
     resizePanel(width) { state.update(state.get().activePanel === "iterations" ? { iterationPanelWidth: width } : { panelWidth: width }); },
     // Enable method constructions only after an explicit graph setting change.

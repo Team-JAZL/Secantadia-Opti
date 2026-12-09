@@ -1,5 +1,6 @@
 // Build workspace branding and persistent panel, keyboard and appearance controls.
 import { icon } from "../../js/icons.js";
+import { stoneMarkup } from "../../js/encantadia-review.js";
 
 // Create app header.
 export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance, appearanceDialogId = "" } = {}) {
@@ -9,10 +10,7 @@ export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance,
   element.innerHTML = `
     <button class="app-header__menu" type="button" aria-label="Hide input panel" aria-expanded="true" aria-controls="workspace-panel">${icon("menu")}</button>
     <a class="app-header__brand" href="./" aria-label="Secantadia home">
-      <svg class="app-header__logo" width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <path d="M4 25C12 25 12 7 27 7" stroke="currentColor" stroke-width="1.8"/><path d="m6 29 20-26" stroke="currentColor" stroke-width="1.4"/>
-        <circle cx="11" cy="22" r="3" class="app-header__logo-point" stroke="currentColor" stroke-width="1.8"/><circle cx="22" cy="8" r="3" class="app-header__logo-point" stroke="currentColor" stroke-width="1.8"/>
-      </svg>
+      <span class="app-header__logo" aria-hidden="true"></span>
       <span>Secantadia</span>
     </a>
     <span class="app-header__description">Root-finding workspace</span>
@@ -23,6 +21,8 @@ export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance,
   const menu = element.querySelector(".app-header__menu");
   const keyboard = element.querySelector(".app-header__keyboard");
   const appearanceButton = element.querySelector(".app-header__appearance");
+  const brandMark = element.querySelector(".app-header__logo");
+  const brandScope = `brand-${crypto.randomUUID()}`;
   if (appearanceDialogId) appearanceButton.setAttribute("aria-controls", appearanceDialogId);
   // Handle the click event and update local component state.
   menu.addEventListener("click", () => onTogglePanel?.(), { signal: events.signal });
@@ -34,6 +34,12 @@ export function createAppHeader({ onTogglePanel, onToggleKeyboard, onAppearance,
   return {
     element,
     appearanceButton,
+    // Synchronize the home mark with the selected gem without replacing the link.
+    setBrilyante(stone) {
+      if (brandMark.dataset.stone === stone) return;
+      brandMark.dataset.stone = stone;
+      brandMark.innerHTML = stoneMarkup(stone, brandScope);
+    },
     // Set appearance open.
     setAppearanceOpen(open) { appearanceButton.setAttribute("aria-expanded", String(open)); },
     // Apply the supplied values to this component or state instance.

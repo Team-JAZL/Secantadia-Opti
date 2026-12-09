@@ -30,8 +30,8 @@ export const PREFERENCE_SCHEMA = Object.freeze({
   density: Object.freeze(DENSITIES.map(option => option.value)),
 });
 export const DEFAULT_PREFERENCES = Object.freeze({
-  version: APPEARANCE_VERSION, element: "fire", mode: "light",
-  panelPosition: "left", density: "comfortable",
+  version: APPEARANCE_VERSION, element: "air", mode: "light",
+  panelPosition: "right", density: "comfortable",
 });
 
 // Get default preferences.

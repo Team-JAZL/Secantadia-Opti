@@ -6,11 +6,12 @@ from browser_smoke import Browser, check_static_assets
 def check_real_graph(browser):
     result = browser.js("""(async () => {
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-      const until=async check=>{for(let i=0;i<100;i++){if(check())return;await wait(30)}throw new Error('Timed out waiting for graph')};
+      const until=async check=>{for(let i=0;i<100;i++){if(check())return;await wait(30)}throw new Error(`Timed out waiting for graph: ${document.querySelector('.result-summary')?.dataset.status}; ${document.querySelector('.function-editor')?.dataset.status}; ${document.querySelector('.workspace')?.dataset.activePanel}; ${[...document.querySelectorAll('.solver-controls__fields input')].map(e=>[e.value,e.disabled,e.getAttribute('aria-invalid')])}; ${document.querySelector('.function-editor__input')?.getValue('latex')}`)};
+      const {expressionToLatex}=await import('/static/components/function-editor/expression-codec.js');
       const requests={solve:0,sample:0},original=window.fetch;
       window.fetch=(url,...args)=>{if(url==='/api/solve')requests.solve++;if(url==='/api/sample')requests.sample++;return original(url,...args)};
-      const edit=(selector,value)=>{const input=document.querySelector(selector);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))};
-      const expression=value=>edit('textarea',value);
+      const edit=(selector,value)=>{const input=document.querySelector(selector);if(input.matches('.function-editor__input')){input.setValue(expressionToLatex(value));input.dispatchEvent(new Event('input',{bubbles:true}))}else{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))}};
+      const expression=value=>edit('.function-editor__input',value);
       const parameter=(name,value)=>edit(`.solver-controls__field--${name} input`,value);
       const labels=()=>[...document.querySelectorAll('.function-graph__legend li')].map(item=>item.textContent);
       const calculate=async()=>{document.querySelector('.solver-controls__calculate').click();await until(()=>document.querySelector('.result-summary').dataset.status==='success')};
@@ -26,7 +27,7 @@ def check_real_graph(browser):
         document.querySelector('[data-action=in]').click();await wait(450);
         const navigation=labels().length===3&&requests.solve===1&&beforeView!==document.querySelector('canvas').toDataURL();
         const calls={...requests};
-        document.querySelector('.app-header__appearance').click();document.querySelector('[data-element=water][data-mode=dark]').click();document.querySelector('.appearance-settings__close').click();
+        document.querySelector('.app-header__appearance').click();document.querySelector('.brilyante[data-stone=water]').click();document.querySelector('[data-preference=mode][data-value=dark]').click();document.querySelector('.appearance-settings__close').click();
         await wait(450);
         const appearance=labels().length===3&&requests.solve===calls.solve&&requests.sample===calls.sample;
         const sampleCount=requests.sample;
@@ -34,7 +35,7 @@ def check_real_graph(browser):
         const invalidated=labels().length===0&&requests.sample===sampleCount&&document.querySelector('.function-graph__status').hidden;
         await calculate();await calculate();
         const repeated=labels().length===3;
-        const select=document.querySelector('select');select.value='newton';select.dispatchEvent(new Event('change'));
+        const select=document.querySelector('.solver-controls__select');select.value='newton';select.dispatchEvent(new Event('change'));
         const methodClears=labels().length===0;
         await calculate();
         const newton=labels().length===2&&!labels().some(label=>label.startsWith('x₁'));
@@ -127,16 +128,17 @@ def check_graph_geometry(browser):
 # Record graph examples.
 def record_graph_examples(browser):
     browser.viewport(1100, 850)
-    browser.js("""(() => {
+    browser.js("""(async () => {
       document.querySelector('.solver-controls__reset').click();
-      for(const [selector,value] of [['textarea','x^2-2'],['.solver-controls__field--x0 input','1'],['.solver-controls__field--x1 input','2']]) {
-        const input=document.querySelector(selector);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+      const {expressionToLatex}=await import('/static/components/function-editor/expression-codec.js');
+      for(const [selector,value] of [['.function-editor__input','x^2-2'],['.solver-controls__field--x0 input','1'],['.solver-controls__field--x1 input','2']]) {
+        const input=document.querySelector(selector);if(input.matches('.function-editor__input')){input.setValue(expressionToLatex(value));input.dispatchEvent(new Event('input',{bubbles:true}))}else{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
       }
       document.querySelector('.solver-controls__calculate').click();
     })()""")
     browser.wait_for("document.querySelector('.result-summary').dataset.status==='success' && document.querySelector('.function-graph__status').hidden")
     for mode in ("light", "dark"):
-        browser.js(f"document.querySelector('.app-header__appearance').click();document.querySelector('[data-element=fire][data-mode={mode}]').click();document.querySelector('.appearance-settings__close').click()")
+        browser.js(f"document.querySelector('.app-header__appearance').click();document.querySelector('.brilyante[data-stone=fire]').click();document.querySelector('[data-preference=mode][data-value={mode}]').click();document.querySelector('.appearance-settings__close').click()")
         browser.settle()
         browser.screenshot(f"graph-markers-{mode}.png")
     browser.viewport(390, 844)

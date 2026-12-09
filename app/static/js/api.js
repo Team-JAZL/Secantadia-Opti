@@ -23,7 +23,14 @@ export class ApiRequestError extends Error {
 export function createApi({ solverUrl = null, samplingUrl = null } = {}) {
   // Send JSON and translate HTTP, network and response-contract failures.
   async function post(url, body, signal) {
-    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal });
+    const payload = JSON.stringify(body);
+    let response;
+    try {
+      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: payload, signal });
+    } catch (error) {
+      if (!(error instanceof TypeError) || signal?.aborted) throw error;
+      throw new BackendUnavailableError("Cannot reach the Secantadia server. Make sure it is running, then try again.");
+    }
     let data;
     try { data = await response.json(); }
     catch { throw new Error("The server returned an unreadable response."); }
