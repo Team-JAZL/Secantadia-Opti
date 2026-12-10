@@ -38,7 +38,7 @@ export function createSampleCalculation(method) {
       functionValue: sample.functionValue,
       iterations: sample.rows.length,
       converged: true,
-      stoppingReason: "Absolute change between consecutive estimates fell below 1e−6. Table values are rounded.",
+      stoppingReason: "Absolute change between consecutive estimates is less than or equal to 1e−6. Table values are rounded.",
       columns: createIterationColumns(method, "0.000001"),
       // Map each input to its presentation value.
       rows: sample.rows.map(row => ({ ...row })),

@@ -129,7 +129,11 @@ def check_live_binding(browser):
             assert result["headers"][-1] == ["withinTolerance", "0.000001"]
             calculate(browser, method, "x-1", "0", "2", "1")
             assert_bound_result(browser, method)
-            assert browser.js("document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='FALSE'")
+            assert browser.js("document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='TRUE'")
+            calculate(browser, method, "x^2+x-1" if method == "secant" else "x^2-2", "0" if method == "secant" else "2", "1", "0.5")
+            result = assert_bound_result(browser, method)
+            assert result["count"] == 1 and result["stopCode"] == "tolerance"
+            assert browser.js("document.querySelector('.iteration-table tbody tr:last-child td:last-child').textContent==='TRUE'&&document.querySelector('.iteration-table th:last-child').title.includes('less than or equal to')")
             calculate(browser, method, "x^2-1", "1", "2")
             result = assert_bound_result(browser, method)
             assert result["count"] == 0 and result["stopCode"] == "exact_zero"
@@ -146,7 +150,7 @@ def check_live_binding(browser):
         assert browser.js("document.querySelector('.result-summary__status').textContent==='Converged'&&!document.querySelector('.result-summary__warning').hidden")
         calculate(browser, "newton", "x+1e20", "1", tolerance="0.000001")
         assert_bound_result(browser, "newton")
-        print("PASS: Both live schemas, numeric tolerance header, strict equality, exact initial roots, partial/domain failures and residual warnings")
+        print("PASS: Both live schemas, numeric tolerance header, inclusive equality, exact initial roots, partial/domain failures and residual warnings")
         check_long_traces_and_layout(browser)
         check_sample_and_reset(browser)
     finally:

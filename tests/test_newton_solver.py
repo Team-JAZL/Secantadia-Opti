@@ -47,7 +47,7 @@ class NewtonRecurrenceTests(unittest.TestCase):
                 (x, value, slope, candidate, abs(candidate-x)),
             ):
                 self.assertAlmostEqual(actual, expected, places=13)
-            self.assertEqual(row.withinTolerance, row.error < 1e-6)
+            self.assertEqual(row.withinTolerance, row.error <= 1e-6)
             x = candidate
         self.assertTrue(result.converged)
         self.assertAlmostEqual(result.approximation, 2.0945514815423265, places=14)
@@ -135,9 +135,9 @@ class NewtonStoppingTests(unittest.TestCase):
         function.assert_not_called()
         derivative.assert_not_called()
 
-    # Verify exact root does not override strict tolerance boolean.
-    def test_exact_root_does_not_override_strict_tolerance_boolean(self):
-        result = solve("x-1", 0, 1)
+    # Verify exact root does not override the step tolerance boolean.
+    def test_exact_root_does_not_override_step_tolerance_boolean(self):
+        result = solve("x-1", 0, 0.5)
         self.assertEqual(result.stop_code, StopCode.EXACT_ZERO)
         self.assertTrue(result.converged)
         self.assertEqual(result.updates, 1)
@@ -147,8 +147,12 @@ class NewtonStoppingTests(unittest.TestCase):
     # Verify equality and adjacent float use unrounded absolute step.
     def test_equality_and_adjacent_float_use_unrounded_absolute_step(self):
         boundary = solve("x^2-2", 1, 0.5)
-        self.assertFalse(boundary.trace[0].withinTolerance)
-        self.assertGreater(boundary.updates, 1)
+        self.assertTrue(boundary.trace[0].withinTolerance)
+        self.assertEqual(boundary.updates, 1)
+        self.assertEqual(boundary.stop_code, StopCode.TOLERANCE)
+        above = solve("x^2-2", 1, math.nextafter(0.5, 0))
+        self.assertFalse(above.trace[0].withinTolerance)
+        self.assertGreater(above.updates, 1)
         below = solve("x^2-2", 1, math.nextafter(0.5, math.inf))
         self.assertEqual(below.stop_code, StopCode.TOLERANCE)
         self.assertEqual(below.updates, 1)

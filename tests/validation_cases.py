@@ -71,7 +71,7 @@ def oracle_updates(case, method):
         else:
             previous_value = case.function(previous)
             candidate = current-value*(current-previous)/(value-previous_value)
-        if case.function(candidate) == 0 or abs(candidate-current) < case.tolerance:
+        if case.function(candidate) == 0 or abs(candidate-current) <= case.tolerance:
             return count
         previous, current = current, candidate
     raise AssertionError("The independent recurrence did not finish within its test budget.")

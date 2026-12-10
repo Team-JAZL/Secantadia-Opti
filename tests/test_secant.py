@@ -57,7 +57,7 @@ class SecantRecurrenceTests(unittest.TestCase):
                 (x0, x1, f0, f1, x2, abs(x2-x1)),
             ):
                 self.assertAlmostEqual(actual, expected, places=14)
-            self.assertEqual(row.withinTolerance, row.error < 1e-6)
+            self.assertEqual(row.withinTolerance, row.error <= 1e-6)
             x0, x1 = x1, x2
         self.assertTrue(result.converged)
         self.assertAlmostEqual(result.approximation, 2.094551481542327, places=14)
@@ -175,14 +175,18 @@ class SecantStoppingTests(unittest.TestCase):
                     self.assertIsNone(result.function_value)
                     self.assertEqual(result.trace, ())
 
-    # Verify exact equality to tolerance is false without rounding.
-    def test_exact_equality_to_tolerance_is_false_without_rounding(self):
+    # Verify equality is accepted and adjacent tolerances use unrounded steps.
+    def test_exact_equality_to_tolerance_is_true_without_rounding(self):
         # All values and the first step (4) are exactly representable.
         function = lambda x: {0: 1, 2: 2, -2: 3}.get(x, 0)
         boundary = secant_recurrence(function, x0=0, x1=2, tolerance=4)
         self.assertEqual(boundary.trace[0].error, 4)
-        self.assertFalse(boundary.trace[0].withinTolerance)
-        self.assertEqual(boundary.updates, 2)
+        self.assertTrue(boundary.trace[0].withinTolerance)
+        self.assertEqual(boundary.updates, 1)
+        self.assertEqual(boundary.stop_code, StopCode.TOLERANCE)
+        above = secant_recurrence(function, x0=0, x1=2, tolerance=math.nextafter(4, 0))
+        self.assertFalse(above.trace[0].withinTolerance)
+        self.assertEqual(above.updates, 2)
         below = secant_recurrence(function, x0=0, x1=2, tolerance=math.nextafter(4, math.inf))
         self.assertEqual(below.updates, 1)
         self.assertEqual(below.stop_code, StopCode.TOLERANCE)
@@ -190,7 +194,7 @@ class SecantStoppingTests(unittest.TestCase):
 
     # Verify exact candidate root does not override row tolerance boolean.
     def test_exact_candidate_root_does_not_override_row_tolerance_boolean(self):
-        result = solve("x-1", 0, 2, tolerance=1)
+        result = solve("x-1", 0, 2, tolerance=0.5)
         self.assertEqual(result.stop_code, StopCode.EXACT_ZERO)
         self.assertTrue(result.converged)
         self.assertEqual(result.updates, 1)

@@ -46,12 +46,12 @@ class IterationBindingTests(unittest.TestCase):
                         expected = previous - row["fxi"]/row["dfxi"]
                     self.assertAlmostEqual(candidate, expected, places=14)
                     self.assertEqual(row["error"], abs(candidate-previous))
-                    self.assertIs(row["withinTolerance"], row["error"] < 1e-6)
+                    self.assertIs(row["withinTolerance"], row["error"] <= 1e-6)
                 self.assertEqual(result["root"], rows[-1]["xi2" if method == "secant" else "xi1"])
                 self.assertEqual(result["functionValue"], polynomial(result["root"]))
 
-    # Verify terminal exact root keeps false at tolerance equality.
-    def test_terminal_exact_root_keeps_false_at_tolerance_equality(self):
+    # Verify terminal exact root also meets tolerance at equality.
+    def test_terminal_exact_root_meets_tolerance_at_equality(self):
         for method in EXPECTED_COLUMNS:
             with self.subTest(method=method):
                 result = self.calculate(source="x-1", method=method, x0=0, x1=2, tolerance=1)
@@ -59,7 +59,7 @@ class IterationBindingTests(unittest.TestCase):
                 self.assertEqual(result["iterations"], 1)
                 self.assertEqual(len(result["rows"]), 1)
                 self.assertEqual(result["rows"][0]["error"], 1)
-                self.assertIs(result["rows"][0]["withinTolerance"], False)
+                self.assertIs(result["rows"][0]["withinTolerance"], True)
                 self.assertEqual((result["root"], result["functionValue"]), (1, 0))
 
     # Verify all updates beyond fifty survive serialization.

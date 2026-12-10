@@ -82,7 +82,7 @@ class SolverResult:
         if self.terminal_step is not None and self.terminal_step < 0:
             raise ValueError("Terminal absolute step cannot be negative.")
         if self.converged != (self.stop_code in (StopCode.EXACT_ZERO, StopCode.TOLERANCE)):
-            raise ValueError("Only an exact zero or strict step tolerance may claim convergence.")
+            raise ValueError("Only an exact zero or a step within tolerance may claim convergence.")
         if self.stop_code == StopCode.EXACT_ZERO and self.function_value != 0:
             raise ValueError("Exact-zero termination requires an evaluated zero.")
 

@@ -48,7 +48,7 @@ class FinalValidationTests(unittest.TestCase):
                         self.assert_numeric(candidate, expected)
                         self.assertEqual(row["error"], abs(candidate-current))
                         self.assertIs(type(row["withinTolerance"]), bool)
-                        self.assertEqual(row["withinTolerance"], row["error"] < case.tolerance)
+                        self.assertEqual(row["withinTolerance"], row["error"] <= case.tolerance)
                         previous, current = current, candidate
                     self.assertEqual(result["root"], current)
                     self.assertEqual(result["functionValue"], case.function(current))

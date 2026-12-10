@@ -133,10 +133,10 @@ The result summary displays the root estimate or last available estimate, the si
 **Tolerance controls the absolute change between consecutive estimates.** It does not directly specify the distance to the true root or a required value of $f(x)$. For a positive tolerance $\varepsilon$, the step check is:
 
 $$
-E_i < \varepsilon
+E_i \leq \varepsilon
 $$
 
-The iteration table displays $E_i$ for each completed update. Its final column is headed by the submitted tolerance and shows **TRUE** only when the unrounded step is strictly smaller than that tolerance. Equality gives **FALSE**. Displayed values are rounded, while calculations and comparisons use unrounded values.
+The iteration table displays $E_i$ for each completed update. Its final column is headed by the submitted tolerance and shows **TRUE** when the unrounded step is less than or equal to that tolerance. Equality gives **TRUE**. Displayed values are rounded, while calculations and comparisons use unrounded values. For example, a step of `0.5` meets a tolerance of `0.5`; a step greater than `0.5` does not.
 
 Row numbering starts at **0**. Six completed updates therefore appear as rows **0–5**. The app also accepts a function value that evaluates to exactly zero in floating-point arithmetic, so a successful exact-zero step can have a **FALSE** tolerance cell. An initial guess that already evaluates to zero produces **No updates required**, zero iterations and an empty table.
 
@@ -185,8 +185,7 @@ $$
 Set $y=0$ and solve for the x-axis intercept to obtain the next estimate:
 
 $$
-x_{i+2} = x_{i+1}
-- \frac{f(x_{i+1})(x_{i+1}-x_i)}{f(x_{i+1})-f(x_i)}
+x_{i+2} = x_{i+1} - \frac{f(x_{i+1})(x_{i+1}-x_i)}{f(x_{i+1})-f(x_i)}
 $$
 
 Start with $x_0$ and $x_1$, compute $x_2$, then keep $x_1$ and $x_2$ as the next pair. Repeat this process, discarding the older point at each update. No symbolic derivative is required.
@@ -202,16 +201,13 @@ $$
 The first new estimate is:
 
 $$
-x_2 = 3 - \frac{16(3-2)}{16-(-1)}
-= \frac{35}{17}
-\approx 2.058823529
+x_2 = 3 - \frac{16(3-2)}{16-(-1)} = \frac{35}{17} \approx 2.058823529
 $$
 
 The absolute step is:
 
 $$
-E_0 = \lvert x_2-x_1\rvert
-\approx 0.941176471
+E_0 = \lvert x_2-x_1\rvert \approx 0.941176471
 $$
 
 With $\varepsilon=10^{-6}$, this first step is too large to stop. Further updates reach approximately $2.094551481542327$ after six completed updates.
@@ -224,7 +220,7 @@ $$
 E_i = \lvert x_{i+2}-x_{i+1}\rvert
 $$
 
-The app accepts a non-stagnating step when $E_i<\varepsilon$, or stops successfully if an evaluated function value is exactly zero. An exact initial root needs no update.
+The app accepts a non-stagnating step when $E_i \leq \varepsilon$, or stops successfully if an evaluated function value is exactly zero. An exact initial root needs no update.
 
 Secant does not require initial guesses on opposite sides of a root and does not preserve a bracket. Convergence is not guaranteed. Equal or nearly equal function values make the denominator unusable; domain errors, nonfinite arithmetic, stagnation or repeated cycles can also stop the calculation. A fixed internal safeguard limits excessive computation; there is no user-configurable iteration limit.
 
@@ -282,7 +278,7 @@ $$
 E_i = \lvert x_{i+1}-x_i\rvert
 $$
 
-The app uses the same strict step check, $E_i<\varepsilon$, and exact-zero handling as Secant. If the initial guess evaluates to zero, no derivative evaluation or update is needed.
+The app uses the same inclusive step check, $E_i \leq \varepsilon$, and exact-zero handling as Secant. If the initial guess evaluates to zero, no derivative evaluation or update is needed.
 
 Every attempted Newton update requires a supported, finite, nonzero derivative at the current point. A horizontal tangent gives a zero denominator; a very small slope can produce a large jump. For example, `abs(x)` has no derivative at zero, and the app cannot take a Newton update for `sqrt(x)-1` starting at zero. Some power expressions also have restricted derivative domains.
 

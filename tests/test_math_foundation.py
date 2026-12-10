@@ -71,9 +71,10 @@ class RequestTests(unittest.TestCase):
 
 
 class GuardTests(unittest.TestCase):
-    # Verify strict step boundary and residual diagnostic.
-    def test_strict_step_boundary_and_residual_diagnostic(self):
-        self.assertIsNone(SolveGuard().record_update(0, 1, 5, 1))
+    # Verify inclusive step boundary and independent residual diagnostic.
+    def test_inclusive_step_boundary_and_residual_diagnostic(self):
+        self.assertEqual(SolveGuard().record_update(0, 1, 5, 1), StopCode.TOLERANCE)
+        self.assertIsNone(SolveGuard().record_update(0, 1, 5, 0.99))
         self.assertEqual(SolveGuard().record_update(0, 1, 5, 1.01), StopCode.TOLERANCE)
         self.assertIsNone(SolveGuard().record_update(0, 1, 1e-12, 1e-6))
         quality = residual_quality(-5, 1e-6)

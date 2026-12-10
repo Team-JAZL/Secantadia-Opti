@@ -70,7 +70,7 @@ def solve_secant(function: RealFunction, *, x0: float, x1: float, tolerance: flo
             code = guard.record_update(current, candidate, candidate_value, tolerance)
             trace.append(SecantStep(
                 len(trace), previous, current, previous_value, value, candidate,
-                error, error < tolerance,
+                error, error <= tolerance,
             ))
             previous, previous_value = current, value
             current, value = candidate, candidate_value

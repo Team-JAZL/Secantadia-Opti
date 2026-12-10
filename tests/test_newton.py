@@ -70,11 +70,12 @@ class NewtonIntegrationTests(unittest.TestCase):
                 self.assertEqual(result.approximation, None if code == StopCode.DOMAIN_ERROR else x0)
                 self.assertTrue(result.reason)
 
-    # Verify strict absolute step tolerance.
-    def test_strict_absolute_step_tolerance(self):
+    # Verify inclusive absolute step tolerance.
+    def test_inclusive_absolute_step_tolerance(self):
         at_boundary = solve("x^2-2", 2, 0.5)
-        self.assertFalse(at_boundary.trace[0].withinTolerance)
-        self.assertGreater(at_boundary.updates, 1)
+        self.assertTrue(at_boundary.trace[0].withinTolerance)
+        self.assertEqual(at_boundary.updates, 1)
+        self.assertEqual(at_boundary.stop_code, StopCode.TOLERANCE)
         below_boundary = solve("x^2-2", 2, 0.5000001)
         self.assertEqual(below_boundary.stop_code, StopCode.TOLERANCE)
         self.assertEqual(below_boundary.updates, 1)

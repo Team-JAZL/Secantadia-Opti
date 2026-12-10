@@ -39,7 +39,7 @@ def check_construction_geometry(browser):
         const original=JSON.stringify(calculation);
         createCalculationIteration(calculation,{enabled:true,index:9999});
         checks[method+'Immutable']=JSON.stringify(calculation)===original;
-        const exact=await solve(method,'x-1',{x0:0,x1:2,tolerance:1});
+        const exact=await solve(method,'x-1',{x0:0,x1:2,tolerance:0.5});
         checks[method+'Exact']=!exact.result.rows[0].withinTolerance&&createCalculationIteration(exact,{enabled:true}).markers.at(-1).role==='approximate-root';
         const initial=await solve(method,'x-1',{x0:1,x1:2,tolerance:1e-6});
         checks[method+'Initial']=createCalculationIteration(initial,{enabled:true}).controls.rows.length===0&&createCalculationIteration(initial,{enabled:true}).construction===null;

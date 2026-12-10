@@ -123,19 +123,27 @@ class ReliabilityApiTests(unittest.TestCase):
         self.assertFalse(result["converged"])
         self.assertEqual((result["root"], result["functionValue"], result["rows"]), (0, 1, []))
 
-    # Verify long run and unrounded strict step boundary.
-    def test_long_run_and_unrounded_strict_step_boundary(self):
+    # Verify long run and unrounded inclusive step boundary.
+    def test_long_run_and_unrounded_inclusive_step_boundary(self):
         long = self.calculate(source="x^2", method="newton", tolerance=1e-20)
         self.assertEqual((long["stopCode"], long["iterations"], long["root"]), ("tolerance", 67, 2**-67))
         for method in ("secant", "newton"):
             boundary = self.calculate(source="x^2-2" if method == "newton" else "x^2+x-1",
                                       method=method, x0=2 if method == "newton" else 0, x1=1, tolerance=.5)
             self.assertEqual(boundary["rows"][0]["error"], .5)
-            self.assertFalse(boundary["rows"][0]["withinTolerance"])
-            self.assertGreater(boundary["iterations"], 1)
+            self.assertTrue(boundary["rows"][0]["withinTolerance"])
+            self.assertEqual(boundary["iterations"], 1)
+            self.assertEqual(boundary["stopCode"], "tolerance")
+            self.assertIn("less than or equal to", boundary["stoppingReason"])
+            self.assertIn("less than or equal to", boundary["columns"][-1]["title"])
+            above = self.calculate(source="x^2-2" if method == "newton" else "x^2+x-1",
+                                   method=method, x0=2 if method == "newton" else 0, x1=1,
+                                   tolerance=math.nextafter(.5, 0))
+            self.assertFalse(above["rows"][0]["withinTolerance"])
+            self.assertGreater(above["iterations"], 1)
             exact = self.calculate(source="x-1", method=method, x0=0, x1=2, tolerance=1)
             self.assertEqual(exact["stopCode"], "exact_zero")
-            self.assertFalse(exact["rows"][0]["withinTolerance"])
+            self.assertTrue(exact["rows"][0]["withinTolerance"])
 
     # Verify derivative underflow is not misreported as a zero slope.
     def test_derivative_underflow_is_not_misreported_as_a_zero_slope(self):

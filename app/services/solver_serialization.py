@@ -35,7 +35,7 @@ def iteration_columns(method: Method, tolerance: float) -> list[dict]:
             column.update(label=_ERROR_LABELS[method], title=f"Absolute change from the previous estimate to the new {name} estimate")
         elif key == "withinTolerance":
             label = _tolerance_label(tolerance)
-            column.update(label=label, title=f"TRUE when the absolute step is less than the tolerance {label}")
+            column.update(label=label, title=f"TRUE when the absolute step is less than or equal to the tolerance {label}")
         columns.append(column)
     return columns
 
@@ -55,7 +55,7 @@ def validate_solver_response(data: dict, method: Method) -> None:
     if not _finite_number(data["computationTimeMs"]) or data["computationTimeMs"] < 0:
         raise ValueError("Computation time must be finite, nonnegative milliseconds.")
     if type(data["converged"]) is not bool or data["converged"] != (data["stopCode"] in (StopCode.EXACT_ZERO, StopCode.TOLERANCE)):
-        raise ValueError("Only an exact zero or strict step tolerance may claim convergence.")
+        raise ValueError("Only an exact zero or a step within tolerance may claim convergence.")
     if not isinstance(data["stoppingReason"], str) or data["stopCode"] not in {code.value for code in StopCode}:
         raise ValueError("A result requires a structured stopping reason.")
     for key in ("root", "functionValue", "absoluteStep"):

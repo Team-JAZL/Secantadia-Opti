@@ -21,7 +21,7 @@ RESIDUAL_RELATIVE_WARNING_THRESHOLD = float_info.epsilon ** 0.5
 
 _STOP_REASONS = {
     StopCode.EXACT_ZERO: "The function evaluated to exactly zero in floating-point arithmetic; this is not proof of a mathematical root.",
-    StopCode.TOLERANCE: "The absolute step is strictly below tolerance.",
+    StopCode.TOLERANCE: "The absolute step is less than or equal to tolerance.",
     StopCode.STAGNATION: "The approximation stopped changing while the function remained nonzero.",
     StopCode.CYCLE: "The approximations entered a repeated cycle.",
 }
@@ -159,7 +159,7 @@ class SolveGuard:
             code = StopCode.EXACT_ZERO
         elif candidate == previous:
             code = StopCode.STAGNATION
-        elif abs(candidate - previous) < tolerance:
+        elif abs(candidate - previous) <= tolerance:
             code = StopCode.TOLERANCE
         elif candidate in self._recent:
             code = StopCode.CYCLE

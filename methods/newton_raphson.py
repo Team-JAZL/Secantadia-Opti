@@ -84,7 +84,7 @@ def solve_newton(function: RealFunction, derivative: RealFunction, *, x0: float,
             code = guard.record_update(current, candidate, candidate_value, tolerance)
             trace.append(NewtonStep(
                 len(trace), current, value, slope, candidate,
-                error, error < tolerance,
+                error, error <= tolerance,
             ))
             current, value = candidate, candidate_value
             if code is not None:

@@ -4,7 +4,7 @@ export const DEFAULT_PARAMETERS = Object.freeze({ x0: "2", x1: "3", tolerance: "
 export const PARAMETER_FIELDS = Object.freeze({
   x0: { label: "Initial guess x₀", hint: "First approximation", inputMode: "decimal" },
   x1: { label: "Initial guess x₁", hint: "Second approximation", inputMode: "decimal" },
-  tolerance: { label: "Tolerance", hint: "Positive stopping tolerance", inputMode: "decimal" },
+  tolerance: { label: "Tolerance", hint: "Positive tolerance; absolute step ≤ tolerance", inputMode: "decimal" },
 });
 export const METHODS = Object.freeze({
   secant: {
@@ -45,6 +45,6 @@ export function createIterationColumns(method, tolerance) {
   if (!METHODS[method]) throw new Error("Unknown root-finding method.");
   // Map each input to its presentation value.
   return METHODS[method].iterationColumns.map(column => column.key === "withinTolerance"
-    ? { ...column, label: String(tolerance), title: `TRUE when the absolute step is less than the tolerance ${tolerance}` }
+    ? { ...column, label: String(tolerance), title: `TRUE when the absolute step is less than or equal to the tolerance ${tolerance}` }
     : { ...column });
 }
