@@ -1,6 +1,9 @@
-# Launch the complete Flask web application with python main.py.
+# Export the Flask application for Vercel and launch it locally with python main.py.
 from app import create_app
 
 
+app = create_app()
+
+
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=5000)
+    app.run(host="127.0.0.1", port=5000)

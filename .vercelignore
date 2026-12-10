@@ -1,0 +1,14 @@
+.git/
+.venv/
+venv/
+.vscode/
+.agents/
+.codex/
+.aws/
+.artifacts/
+.tests/
+.pytest_cache/
+tests/
+**/__pycache__/
+**/*.pyc
+public/

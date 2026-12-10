@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "buildCommand": "python scripts/build_vercel.py",
+  "functions": {
+    "main.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,.tests/**,.artifacts/**,.venv/**,venv/**,.vscode/**,app/static/**,public/**,**/__pycache__/**}"
+    }
+  }
+}

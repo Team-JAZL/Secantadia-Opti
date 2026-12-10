@@ -17,11 +17,14 @@ class LauncherTests(unittest.TestCase):
         factory.assert_called_once_with()
         application.run.assert_called_once_with(host="127.0.0.1", port=5000)
 
-    # Keep importing main safe for tools and test discovery.
-    def test_import_does_not_construct_or_start_the_application(self):
-        with patch("app.create_app") as factory:
-            runpy.run_path(str(LAUNCHER), run_name="launcher_import")
-        factory.assert_not_called()
+    # Export an application for Vercel without starting the development server.
+    def test_import_exports_the_application_without_starting_a_server(self):
+        application = Mock()
+        with patch("app.create_app", return_value=application) as factory:
+            namespace = runpy.run_path(str(LAUNCHER), run_name="launcher_import")
+        factory.assert_called_once_with()
+        self.assertIs(namespace["app"], application)
+        application.run.assert_not_called()
 
 
 if __name__ == "__main__":
